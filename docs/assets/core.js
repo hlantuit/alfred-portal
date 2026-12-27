@@ -347,7 +347,11 @@ function chrome() {
   links.forEach(a => { const e = $(a.hash); if (e) io.observe(e); });
   document.addEventListener('click', e => { const d = $('.places'); if (d.open && !d.contains(e.target)) d.open = false; });
   /* works as an app: the last copy of a page opens without a connection */
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    const first = !navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').then(() => first && navigator.serviceWorker.ready).then(r => r && setTimeout(() => r.active && r.active.postMessage([location.href.split('#')[0],
+      ...performance.getEntriesByType('resource').map(q => q.name).filter(n => n.startsWith(location.origin + '/') || n.startsWith('https://unpkg.com/'))]), 3000)).catch(() => {});
+  }
   const b = $('#install'); let ask = null;
   if (b) { addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; b.hidden = false; }); b.onclick = () => { if (ask) ask.prompt(); b.hidden = true; }; }
 }

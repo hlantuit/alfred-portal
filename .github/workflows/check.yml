@@ -1,0 +1,86 @@
+name: Weekly check
+
+# Every Monday: opens all pages, follows every link and asks every data source (scripts/check.py).
+#   All fine: nothing happens, only the date in docs/data/check.json moves on.
+#   Something broken, and still broken 50 minutes later: an issue lists it.
+#   The issue is closed by the first check that finds everything working again.
+# The hourly job "Update" starts this check, because GitHub's own schedule is not reliable. The schedule below is a second chance.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '20 11 * * 1'
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: check
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/
+            /data/places.json
+            /docs/data/
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Already done this week?
+        id: due
+        run: |
+          last=$(python -c "import json; print(json.load(open('docs/data/check.json'))['t'])" || echo 0)
+          if [ "${{ github.event_name }}" = schedule ] && [ $(( $(date +%s) - last )) -lt 86400 ]; then echo "yes=no" >> "$GITHUB_OUTPUT"; else echo "yes=yes" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Check everything, and again later if something is wrong
+        if: steps.due.outputs.yes == 'yes'
+        run: |
+          pip install --quiet requests
+          timeout 900 python scripts/check.py 2>&1 | tee report.txt && exit 0
+          echo; echo "Many faults go away by themselves. Once more in 50 minutes."; sleep 3000
+          timeout 900 python scripts/check.py 2>&1 | tee report.txt || true
+
+      - name: Tell, but only if something is wrong
+        if: steps.due.outputs.yes == 'yes'
+        run: |
+          gh label create weekly-check --color 00AEEF --description "Found by the weekly check" --force
+          open=$(gh issue list --label weekly-check --state open --json number --jq '.[0].number // empty')
+          # a check that crashed leaves the old result behind, so only a result of the last hour counts
+          ok=$(python -c "import json, time; d = json.load(open('docs/data/check.json')); print(d['ok'] and time.time() - d['t'] < 3600)" || echo False)
+          if [ "$ok" = True ]; then
+            if [ -n "$open" ]; then gh issue close "$open" --comment "The check finds everything working again."; fi
+            exit 0
+          fi
+          { echo "The weekly check found something that does not work, twice within an hour."; echo; echo '```'; cat report.txt; echo '```'; echo; echo "Details: $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID. This issue closes by itself when a later check finds everything working. To check at once: Actions, Weekly check, Run workflow."; } > issue.md
+          if [ -n "$open" ]; then gh issue comment "$open" --body-file issue.md; else gh issue create --title "Something on the portal does not work" --label weekly-check --body-file issue.md; fi
+
+      - name: Save the result
+        if: steps.due.outputs.yes == 'yes'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/check.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit --quiet -m "Weekly check [skip ci]"
+          for i in 1 2 3 4 5; do
+            git push --quiet && exit 0
+            sleep $((i * 4))
+            git pull --quiet --rebase || git rebase --abort
+          done
+          exit 1

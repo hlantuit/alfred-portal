@@ -1,64 +1,43 @@
-# Alfred — Environmental Dashboards: Portal Map
+# ALFRED Portal
 
-**Access the ALFRED Portal:** https://hlantuit.github.io/alfred-portal/
+Ice, weather and sea level at 13 places on the western Arctic coast, from Utqiaġvik to Ulukhaktok.
 
-This repository contains a single-file static portal page (`index.html`): a circumpolar-projected map with animated wind streaks and site pins linking to the individual Alfred dashboards.
+**https://hlantuit.github.io/alfred-portal/**
 
-## Portal and dashboards
-
-| Site | Dashboard |
-|---|---|
-| Herschel Island | [Open dashboard](https://hlantuit.github.io/alfred-portal/herschel/) |
-| Shingle Point | [Open dashboard](https://hlantuit.github.io/alfred-portal/shingle-point/) |
-| Aklavik | [Open dashboard](https://hlantuit.github.io/alfred-portal/aklavik/) |
-| Barrow | [Open dashboard](https://hlantuit.github.io/alfred-portal/barrow/) |
-| Hendrickson Island | [Open dashboard](https://hlantuit.github.io/alfred-portal/hendrickson-island/) |
-| Inuvik | [Open dashboard](https://hlantuit.github.io/alfred-portal/inuvik/) |
-| Paulatuk | [Open dashboard](https://hlantuit.github.io/alfred-portal/paulatuk/) |
-| Police Cabin | [Open dashboard](https://hlantuit.github.io/alfred-portal/police-cabin/) |
-| Prudhoe Bay | [Open dashboard](https://hlantuit.github.io/alfred-portal/prudhoe-bay/) |
-| Sachs Harbour | [Open dashboard](https://hlantuit.github.io/alfred-portal/sachs-harbour/) |
-| Trail Valley | [Open dashboard](https://hlantuit.github.io/alfred-portal/trail-valley/) |
-| Tuktoyaktuk | [Open dashboard](https://hlantuit.github.io/alfred-portal/tuktoyaktuk/) |
-| Ulukhaktok | [Open dashboard](https://hlantuit.github.io/alfred-portal/ulukhaktok/) |
+One front page and one page for each place: a forecast in words, the newest satellite images on a map that can be moved, 48 hours and ten days of weather with the range of the models, sea level, rivers, webcams, and how the season compares with every year since 1991.
 
 ## How it works
 
-No build step and no dependencies to install. Everything (Leaflet, Proj4Leaflet) loads from CDN at runtime.
+The pages are plain HTML, CSS and JavaScript without a build tool. A visitor's browser asks the public services itself each time a page opens, so what it shows is always the newest: forecasts, warnings, stations, tide gauges, river gauges and satellite images. The repository stores **no pictures**. It holds only a few small data files for the things a browser cannot ask for, and a job on GitHub renews them every hour.
 
-## Deploy to GitHub Pages
+| Where | What |
+|---|---|
+| `data/places.json` | All settings: places, stations, gauges, webcams, marine zones. Change a place here. |
+| `scripts/build_pages.py` | Writes all pages, including the tables of sources. Run it after every change of a setting, a text or anything in `docs/assets`. |
+| `docs/assets/` | Look (`portal.css`), shared parts (`core.js`), front page (`front.js`), place pages (`place.js`), typeface. |
+| `scripts/update.py` | The hourly job: webcam addresses, sea level of two models, river statistics, season, a spare copy of the forecast. |
+| `scripts/check.py` | The weekly check of every link and every data source. |
+| `scripts/build_coast.py`, `build_front_coast.py`, `build_font.py` | Run once: coastlines and typeface. |
 
-1. Create a new repository on GitHub (e.g. `alfred-portal`), public.
-2. Push this folder's contents to it:
+```
+py scripts/build_pages.py                       write all pages
+py -m http.server 8795 -d docs                  look at them on http://localhost:8795/
+py scripts/check.py http://localhost:8795/      check them
+```
 
-   ```bash
-   cd alfred-portal
-   git init
-   git add .
-   git commit -m "Alfred portal map"
-   git branch -M main
-   git remote add origin https://github.com/<your-username>/alfred-portal.git
-   git push -u origin main
-   ```
+## Jobs on GitHub
 
-3. On GitHub: **Settings → Pages → Source → Deploy from a branch → `main` / `(root)`** → Save.
-4. GitHub gives you a URL, typically:
+| Job | When | What |
+|---|---|---|
+| `update.yml` | every hour | Runs `scripts/update.py` and saves what changed. It starts itself again each hour, because GitHub's own schedule is not reliable. |
+| `check.yml` | Mondays | Runs `scripts/check.py`. If something is broken and still broken 50 minutes later, it opens an issue with the list. When everything works again, it closes the issue. If all is fine, nothing happens. |
 
-   ```text
-   https://<your-username>.github.io/alfred-portal/
-   ```
+To run either at once: Actions, choose the job, Run workflow.
 
-   It takes about one minute to go live after the first push.
+## Sources
 
-## Embed in Notion
+Every page ends with a table of its sources and links. It is written by `build_pages.py` from what the page really shows.
 
-On the Notion page: type `/embed`, paste the GitHub Pages URL above, press Enter. Notion renders it as a live, interactive iframe — pan, zoom, and tap all work the same as opening it directly.
+## Left over from the earlier portal
 
-## Wiring to real data
-
-This currently uses synthetic wind data and placeholder site conditions. See `ALFRED_PORTAL_PLAN.md` (in the main project outputs) for the data contract to connect it to the existing ECMWF/TOPAZ6 pipeline.
-
-## Known constraints
-
-- Basemap tiles: Esri Arctic Ocean Base (EPSG:3413, polar stereographic) — requires `server.arcgisonline.com` to be reachable; no API key needed.
-- Projection libraries: Leaflet 1.9.4, Proj4js 2.9.0, Proj4Leaflet 1.0.2, all loaded from cdnjs.cloudflare.com.
+Not used by the site any more: `scripts/generate_*.py`, `scripts/update_sar_images.py`, `scripts/build_community_dashboards.py`, `dashboard_lib.py`, `blocks/`, `cache/`, `communities/`, `docs/*/data.json`, `docs/data/fog_feed_10day.json`, `docs/data/wind_grid_latest.json`, `data/conditions_latest.json`, `data/sites.json`, `data/wind_grid_latest.json`, `index.html` in the main folder and `ALFRED_PORTAL_PLAN.md`.

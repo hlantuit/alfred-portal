@@ -1,420 +1,87 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ALFRED Portal</title>
-<meta name="description" content="Pan-Arctic environmental dashboard portal — Alfred Wegener Institute">
-<meta name="theme-color" content="#005FA3">
-<link rel="icon" type="image/png" href="herschel/alfred-logo.png">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Western Arctic coast: ice, weather and sea level today | ALFRED</title>
+<meta name="description" content="Satellite images of the sea ice, weather, warnings and sea level at 13 places on the Arctic coast of Alaska and western Canada. Alfred Wegener Institute.">
+<meta name="theme-color" content="#00abe8">
 <link rel="manifest" href="manifest.json">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="ALFRED Portal">
-<link rel="apple-touch-icon" href="herschel/alfred-logo.png">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<style>
-:root {
-  --bg:    #EEF3F8;
-  --surf:  #FFFFFF;
-  --surf2: #F3F8FC;
-  --bdr:   #D4E2EE;
-  --txt:   #0E1C2A;
-  --txt2:  #3A5570;
-  --muted: #6B8499;
-  --acc:   #005FA3;
-  --acc-l: #E0EDF8;
-  --good:  #1A7A52;
-  --warn:  #B86F00;
-  --dan:   #B82020;
-}
-@media(prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){
-    --bg:#0E1C2A;--surf:#182536;--surf2:#1E2F42;--bdr:#263D54;
-    --txt:#E8F0F8;--txt2:#96B4CC;--muted:#5E7E98;--acc:#4DA6FF;
-    --acc-l:#1A2F45;--good:#2FAF72;--warn:#E89020;--dan:#E04040;
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#0E1C2A;--surf:#182536;--surf2:#1E2F42;--bdr:#263D54;
-  --txt:#E8F0F8;--txt2:#96B4CC;--muted:#5E7E98;--acc:#4DA6FF;
-  --acc-l:#1A2F45;--good:#2FAF72;--warn:#E89020;--dan:#E04040;
-}
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:15px;line-height:1.5;min-height:100vh}
-
-/* ── Header ── */
-.hdr{background:var(--surf);border-bottom:1px solid var(--bdr);padding:0 24px;display:flex;align-items:center;gap:16px;height:58px;position:sticky;top:0;z-index:1000}
-.hdr-logo{height:32px;opacity:.85;filter:grayscale(.2)}
-.hdr-title{font-size:18px;font-weight:800;color:var(--acc);letter-spacing:-.3px}
-.hdr-sub{font-size:11px;color:var(--muted);margin-top:1px}
-.hdr-right{margin-left:auto;font-size:11px;color:var(--muted)}
-
-/* ── Map ── */
-#map{height:clamp(320px,52vh,640px);width:100%;background:#0d1c2b;position:relative}
-/* Layer control — compact on mobile */
-.leaflet-control-layers{font-size:12px!important}
-.leaflet-control-layers-expanded{padding:6px 10px!important}
-
-/* ── Section ── */
-.sec-hd{font-size:12px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);padding:28px 24px 14px}
-
-/* ── Community cards grid ── */
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;padding:0 24px 40px}
-.card{background:var(--surf);border:1px solid var(--bdr);border-radius:10px;padding:16px 18px;text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:6px;transition:box-shadow .15s,border-color .15s;position:relative;overflow:hidden}
-.card:hover{border-color:var(--acc);box-shadow:0 2px 12px rgba(0,95,163,.12)}
-.card-type{position:absolute;top:0;right:0;width:4px;height:100%;border-radius:0 10px 10px 0}
-.card-type.coastal{background:var(--acc)}
-.card-type.riverine{background:var(--good)}
-.card-type.lake{background:#7B68EE}
-.card-type.terrestrial{background:var(--muted)}
-.card-region{font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--muted)}
-.card-name{font-size:17px;font-weight:800;line-height:1.2;color:var(--txt)}
-.card-name-alt{font-size:12px;color:var(--muted);margin-top:1px}
-.card-wx{display:flex;align-items:baseline;gap:8px;margin-top:4px}
-.card-icon{font-size:26px;line-height:1}
-.card-temp{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-1px;line-height:1;color:var(--txt)}
-.card-unit{font-size:14px;color:var(--muted)}
-.card-cond{font-size:12px;color:var(--txt2);margin-top:2px}
-.card-wind{font-size:11px;color:var(--muted);margin-top:2px}
-.card-loading{color:var(--muted);font-size:12px;font-style:italic}
-.card-err{color:var(--dan);font-size:11px}
-.card-arrow{position:absolute;bottom:14px;right:16px;font-size:18px;color:var(--bdr);transition:color .15s}
-.card:hover .card-arrow{color:var(--acc)}
-
-/* ── Legend ── */
-.legend{display:flex;gap:18px;flex-wrap:wrap;padding:0 24px 20px;font-size:11px;color:var(--muted)}
-.leg-item{display:flex;align-items:center;gap:5px}
-.leg-dot{width:10px;height:10px;border-radius:50%}
-
-/* ── Footer ── */
-.foot{text-align:center;padding:20px 24px 40px;font-size:11px;color:var(--muted);border-top:1px solid var(--bdr)}
-.foot a{color:var(--muted)}
-
-@media(max-width:600px){
-  .hdr{padding:0 14px;gap:10px}
-  .hdr-title{font-size:15px}
-  .cards{padding:0 12px 30px;gap:10px}
-  .sec-hd{padding:20px 12px 10px}
-  .legend{padding:0 12px 14px}
-}
-</style>
+<link rel="icon" href="alfred-logo.png">
+<link rel="apple-touch-icon" href="alfred-logo.png">
+<link rel="preload" href="assets/fonts/radio-canada.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="assets/portal.css?v=8c758be2">
 </head>
-<body>
-
-<header class="hdr">
-  <img src="herschel/alfred-logo.png" alt="ALFRED" class="hdr-logo">
-  <div>
-    <div class="hdr-title">ALFRED Portal</div>
-    <div class="hdr-sub">Arctic Coastal Dynamics · Alfred Wegener Institute</div>
-  </div>
-  <div class="hdr-right" style="display:flex;align-items:center;gap:10px">
-    <div id="hdr-time"></div>
-    <button id="installBtn" style="display:none;padding:6px 14px;border-radius:20px;border:1px solid var(--bdr2);background:var(--surf);color:var(--txt);font-size:13px;cursor:pointer;white-space:nowrap" title="Add ALFRED Portal to your home screen">📲 Add to Home Screen</button>
-  </div>
+<body class="front">
+<header class="bar">
+  <a class="mark" href="./" aria-label="ALFRED portal, all places"><svg viewBox="0 0 206 237" aria-hidden="true"><path d="M103 0l17 84 86-24-67 59 67 59-86-25-17 84-17-84-86 25 67-59L0 60l86 24z"/></svg>ALFRED</a>
+  <details class="places"><summary><i class="dot"></i>Choose a place</summary><div><div><h3>Yukon coast</h3><ul><li><a href="herschel/">Herschel Island</a></li><li><a href="shingle-point/">Shingle Point</a></li></ul></div><div><h3>Mackenzie Delta</h3><ul><li><a href="police-cabin/">Police Cabin Lake</a></li><li><a href="aklavik/">Aklavik</a></li><li><a href="inuvik/">Inuvik</a></li><li><a href="trail-valley/">Trail Valley Creek</a></li><li><a href="hendrickson-island/">Hendrickson Island</a></li><li><a href="tuktoyaktuk/">Tuktoyaktuk</a></li></ul></div><div><h3>Amundsen Gulf</h3><ul><li><a href="sachs-harbour/">Sachs Harbour</a></li><li><a href="paulatuk/">Paulatuk</a></li><li><a href="ulukhaktok/">Ulukhaktok</a></li></ul></div><div><h3>Alaska</h3><ul><li><a href="barrow/">Utqiaġvik</a></li><li><a href="prudhoe-bay/">Prudhoe Bay</a></li></ul></div><div class="all"><ul><li><a href="./" aria-current="page">All places on one map</a></li></ul></div></div></details>
+  <nav class="jump" aria-label="On this page"><a href="#map">Map</a><a href="#days10">Ten days</a><a href="#cams">Webcams</a><a href="#season">Season</a><a href="#about">About</a><a href="#sources">Sources</a></nav>
 </header>
 
-<div id="map"></div>
+<main>
+<section class="cover">
+  <div class="title"><svg viewBox="0 0 206 237" aria-hidden="true"><path d="M103 0l17 84 86-24-67 59 67 59-86-25-17 84-17-84-86 25 67-59L0 60l86 24z"/></svg><h1>The western Arctic coast today</h1><p>Ice, weather and sea level<br>at 13 places from Utqiaġvik to Ulukhaktok</p></div>
+  <div class="bulletin"><dl id="bulletin"></dl><p class="fine" id="written">Loading the forecast</p></div>
+</section>
 
-<div class="sec-hd">Community dashboards</div>
+<section class="sheet" id="map">
+  <div class="mapframe">
+    <div id="mapbox" aria-label="Map with satellite images"></div>
+    <svg class="neat" aria-hidden="true"></svg>
+    <div class="tagbox"><svg id="wires" aria-hidden="true"></svg><nav id="tags" aria-label="Places on the map"></nav></div>
+    <div class="tools"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button><button type="button" id="zfull" aria-label="Whole screen"><svg viewBox="0 0 18 18"><path d="M2 7V2h5M11 2h5v5M16 11v5h-5M7 16H2v-5"/></svg></button></div>
+    <div class="pass"><button type="button" id="pass-old" aria-label="Earlier image" disabled><svg viewBox="0 0 15 15"><path d="M12 0v15L2 7.5z"/></svg></button><p id="pass-text" aria-live="polite">Looking for images<span>one moment</span></p><button type="button" id="pass-new" aria-label="Later image" disabled><svg viewBox="0 0 15 15"><path d="M3 0v15l10-7.5z"/></svg></button></div>
+    <div class="kmbar" id="km" aria-hidden="true"></div>
+  </div>
+  <aside class="panel layers" aria-label="Layers">
+    <h2>Image on the map</h2>
+    <label><input type="radio" name="layer" value="night" checked><span>Night camera</span><small id="when-night"></small></label><label><input type="radio" name="layer" value="colour"><span>Colour</span><small id="when-colour"></small></label><label><input type="radio" name="layer" value="radar"><span>Radar</span><small id="when-radar"></small></label>
+    <label><input type="checkbox" id="t-names" checked><span>Names</span></label>
+    <label><input type="checkbox" id="t-coast" checked><span>Coastline</span></label>
+    <p class="later">At each place: temperature in °C and wind in km/h with the way it blows. Measured at airports, forecast elsewhere.</p>
+    <div class="key" id="layer-key"></div>
+  </aside>
+</section>
 
-<div class="legend">
-  <div class="leg-item"><div class="leg-dot" style="background:#3AABFF"></div>Coastal</div>
-  <div class="leg-item"><div class="leg-dot" style="background:#3FD68A"></div>Riverine</div>
-  <div class="leg-item"><div class="leg-dot" style="background:#B8A4FF"></div>Lake</div>
-  <div class="leg-item"><div class="leg-dot" style="background:#C0D0DE"></div>Terrestrial</div>
-</div>
+<section class="strip" id="days10" aria-label="Ten days at all places">
+  <header><h2>The next ten days</h2><div class="seg" id="mode"><button type="button" data-m="temp" aria-pressed="true">Temperature</button><button type="button" data-m="wind" aria-pressed="false">Wind</button><button type="button" data-m="prec" aria-pressed="false">Snow and rain</button><button type="button" data-m="sea" aria-pressed="false">Sea level</button></div><p class="said" id="grid-said"></p></header>
+  <div class="roll"><table id="grid"></table></div>
+  <p class="cap" id="grid-unit"></p>
+</section>
 
-<div class="cards" id="cards"></div>
+<section class="sec" id="cams">
+  <div class="lead"><h2>Right now on the ground</h2><p>Webcams of the US aviation authority at four airfields. <a href="https://www.windy.com/70.000/-137.000?70.000,-137.000,5" target="_blank" rel="noopener">Moving wind map on Windy</a></p></div>
+  <div class="body cams" id="cam-row"></div>
+</section>
 
-<div class="foot">
-  Alfred Wegener Institute · ALFRED Portal · Weather data fetched live ·
-  <a href="https://github.com/hlantuit/alfred-portal" target="_blank" rel="noopener">GitHub</a>
-</div>
+<section class="sec" id="season">
+  <div class="lead"><h2>Is this normal?</h2><p>This winter and last summer at each place, against every year since 1991.</p>
+    <details class="how"><summary>How to read this</summary><p>The dot is this winter or the last summer, the pale bar all years, the darker bar the middle half of them. The number is the difference from the middle year.</p><p>A day at −20 °C counts as 20 degree-days of frost, a day at +5 °C as 5 degree-days of thaw.</p></details></div>
+  <div class="body two"><figure><h3>Frost this winter</h3><p class="say" id="frost-say"></p><div id="frost"></div></figure><figure><h3 id="thaw-head">Warmth of last summer</h3><p class="say" id="thaw-say"></p><div id="thaw"></div></figure></div>
+</section>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
-const SITES = [
-  {id:"herschel",    name:"Qikiqtaruk",       alt:"Herschel Island",   region:"Yukon Coast",            type:"coastal",     lat:69.590,  lon:-139.099},
-  {id:"shingle-point",name:"Shingle Point",   alt:"Taqpaq",            region:"Yukon Coast",            type:"coastal",     lat:68.994,  lon:-137.390},
-  {id:"aklavik",     name:"Aklavik",          alt:"",                  region:"Northwest Territories",  type:"riverine",    lat:68.224,  lon:-135.013},
-  {id:"barrow",      name:"Utqiaġvik",   alt:"Barrow",            region:"Alaska North Slope",     type:"coastal",     lat:71.291,  lon:-156.789},
-  {id:"hendrickson-island",name:"Hendrickson Island",alt:"",           region:"Mackenzie Delta",        type:"coastal",     lat:69.479,  lon:-133.616},
-  {id:"inuvik",      name:"Inuvik",           alt:"",                  region:"Northwest Territories",  type:"riverine",    lat:68.361,  lon:-133.723},
-  {id:"paulatuk",    name:"Paulatuk",         alt:"",                  region:"Mackenzie Coast",        type:"coastal",     lat:69.351,  lon:-124.071},
-  {id:"police-cabin",name:"Police Cabin",     alt:"Police Cabin Lake", region:"Northwest Territories",  type:"lake",        lat:68.749,  lon:-136.485},
-  {id:"prudhoe-bay", name:"Prudhoe Bay",      alt:"",                  region:"Alaska North Slope",     type:"coastal",     lat:70.255,  lon:-148.337},
-  {id:"sachs-harbour",name:"Sachs Harbour",   alt:"",                  region:"Banks Island",           type:"coastal",     lat:71.988,  lon:-125.255},
-  {id:"trail-valley",name:"Trail Valley Creek",alt:"",                 region:"Northwest Territories",  type:"terrestrial", lat:68.740,  lon:-133.500},
-  {id:"tuktoyaktuk", name:"Tuktoyaktuk",      alt:"",                  region:"Mackenzie Delta",        type:"coastal",     lat:69.454,  lon:-133.037},
-  {id:"ulukhaktok",  name:"Ulukhaktok",       alt:"",                  region:"Victoria Island",        type:"coastal",     lat:70.737,  lon:-117.771},
-];
+<section class="sec" id="about">
+  <div class="lead"><h2>What ALFRED is</h2></div>
+  <div class="body prose"><p>ALFRED puts public satellite images, forecasts and measurements for the coast between Alaska and Victoria Island in one place. Each of the 13 places has its own page: newest radar image of the ice, weather hour by hour, sea level, rivers, webcams where there are any, and how unusual the season is.</p>
+  <p>The pages ask the public services themselves each time they open, so they show what is newest. They work on a phone, and the last copy opens without a connection.</p>
+  <p>The portal is made by the Alfred Wegener Institute, Helmholtz Centre for Polar and Marine Research. It is free and shows no advertising.</p>
+  <button type="button" id="install" hidden>Put ALFRED on the home screen</button></div>
+</section>
 
-const TYPE_COLOR = {coastal:"#3AABFF",riverine:"#3FD68A",lake:"#B8A4FF",terrestrial:"#C0D0DE"};
+<section class="sec" id="sources">
+  <div class="lead"><h2>Sources</h2><p>Everything here is public data.</p></div>
+  <div class="body"><details class="how" id="source-list" open><summary>All sources and links</summary><table class="list"><thead><tr><th>What</th><th>Where it comes from</th><th>Original</th></tr></thead><tbody><tr><td>Night camera</td><td>Day/night band of the VIIRS camera on the satellite <em>NOAA-21</em>, several passes a night</td><td><a href="https://worldview.earthdata.nasa.gov/">NASA Worldview</a></td></tr><tr><td>Colour images</td><td>VIIRS camera on the satellite <em>NOAA-21</em>, one image a day while there is daylight</td><td><a href="https://worldview.earthdata.nasa.gov/">NASA Worldview</a></td></tr><tr><td>Radar images</td><td><em>Sentinel-1</em> (Copernicus, processed by NASA OPERA) and NISAR (NASA and ISRO), the strips of three days together</td><td><a href="https://worldview.earthdata.nasa.gov/">NASA Worldview</a></td></tr><tr><td>Weather forecast</td><td>GEM model of Environment Canada, renewed every few hours</td><td><a href="https://open-meteo.com/">Open-Meteo, CC BY 4.0</a></td></tr><tr><td>Measured temperature and wind</td><td>Utqiaġvik airport, Deadhorse airport, Aklavik airport, Inuvik airport, Tuktoyaktuk airport, Sachs Harbour airport, Paulatuk airport, Ulukhaktok airport, live</td><td><a href="https://api.weather.gc.ca/">Environment Canada</a> <a href="https://www.weather.gov/afg/">National Weather Service</a></td></tr><tr><td>Weather warnings</td><td>Environment Canada and the US National Weather Service, live</td><td><a href="https://weather.gc.ca/index_e.html?layers=alert">Environment Canada</a> <a href="https://www.weather.gov/afg/">National Weather Service</a></td></tr><tr><td>Sea level forecast</td><td>TOPAZ6, Arctic Ocean model of the Copernicus Marine Service, tide and storm surge together</td><td><a href="https://data.marine.copernicus.eu/product/ARCTIC_ANALYSISFORECAST_PHY_TIDE_002_015/description">Copernicus Marine</a></td></tr><tr><td>Webcams</td><td>FAA weather cameras, several pictures an hour</td><td><a href="https://weathercams.faa.gov/">FAA</a></td></tr><tr><td>Season charts</td><td>ERA5 reanalysis since 1991, about a week behind</td><td><a href="https://open-meteo.com/en/docs/historical-weather-api">Open-Meteo archive</a></td></tr><tr><td>Coastline</td><td>OpenStreetMap contributors, ODbL</td><td><a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></td></tr><tr><td>Typeface</td><td>Radio Canada, SIL Open Font License</td><td><a href="https://github.com/cbcrc/radiocanadafonts">CBC/Radio-Canada</a></td></tr></tbody></table></details></div>
+</section>
+</main>
 
-function makeIcon(type){
-  const col = TYPE_COLOR[type]||'#3AABFF';
-  const html = `<div style="width:30px;height:30px;border-radius:7px;background:#fff;border:2.5px solid ${col};box-shadow:0 1px 5px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;overflow:hidden"><img src="herschel/alfred-logo.png" style="width:22px;height:22px;object-fit:contain"></div>`;
-  return L.divIcon({
-    html,
-    className: '',
-    iconSize: [30,30],
-    iconAnchor: [15,15],
-    popupAnchor: [0,-17],
-  });
-}
+<footer class="foot"><b>ALFRED</b><p>Provided by the Alfred Wegener Institute, Helmholtz Centre for Polar and Marine Research. The images and forecasts here do not replace local knowledge or official warnings. Do not use them alone to decide whether to travel on ice or by boat. Something missing or wrong? <a href="https://github.com/hlantuit/alfred-portal/issues">Tell us on GitHub</a>, where the code and data are too.</p></footer>
 
-// ── Clock ──
-function tick(){
-  const d=new Date();
-  document.getElementById('hdr-time').textContent=
-    d.toUTCString().replace(/.*,\s/,'').replace(/\s\w+$/,' UTC');
-}
-tick(); setInterval(tick,10000);
-
-const WMO_ICON={0:'☀️',1:'🌤️',2:'⛅',3:'☁️',45:'🌫️',48:'🌫️',
-  51:'🌦️',53:'🌦️',55:'🌧️',61:'🌧️',63:'🌧️',65:'🌧️',
-  71:'🌨️',73:'🌨️',75:'🌨️',77:'🌨️',80:'🌦️',81:'🌧️',82:'🌧️',
-  85:'❄️',86:'❄️',95:'⛈️',96:'⛈️',99:'⛈️'};
-const WIND_DIRS=["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
-function wDir(d){return WIND_DIRS[Math.round((d||0)/22.5)%16]}
-
-// ── Community cards — rendered immediately, independent of Leaflet ──
-(function buildCards(){
-  const grid=document.getElementById('cards');
-  if(!grid) return;
-  SITES.forEach(s=>{
-    const card=document.createElement('a');
-    card.className='card';
-    card.href=s.id+'/';
-    card.dataset.id=s.id;
-    card.innerHTML=
-      `<div class="card-type ${s.type}"></div>`+
-      `<div class="card-region">${s.region}</div>`+
-      `<div class="card-name">${s.name}</div>`+
-      `<div class="card-name-alt">${s.alt||'&nbsp;'}</div>`+
-      `<div class="card-wx"><div class="card-icon" id="ci-${s.id}">—</div>`+
-      `<div><div style="display:flex;align-items:baseline;gap:4px">`+
-      `<div class="card-temp" id="ct-${s.id}">—</div><div class="card-unit">°C</div></div>`+
-      `<div class="card-cond" id="cc-${s.id}" style="color:var(--muted);font-size:11px;font-style:italic">Loading…</div></div></div>`+
-      `<div class="card-wind" id="cw-${s.id}"></div>`+
-      `<div class="card-arrow">→</div>`;
-    grid.appendChild(card);
-  });
-})();
-
-// ── Weather data for cards — also independent of Leaflet ──
-const markers = {};
-SITES.forEach(s=>{
-  fetch(s.id+'/data.json?t='+Date.now())
-    .then(r=>r.ok?r.json():null)
-    .catch(()=>null)
-    .then(d=>{
-      const icon=document.getElementById('ci-'+s.id);
-      const temp=document.getElementById('ct-'+s.id);
-      const cond=document.getElementById('cc-'+s.id);
-      const wind=document.getElementById('cw-'+s.id);
-      if(!icon||!temp||!cond||!wind) return;
-      if(!d||!d.weather){
-        cond.textContent='No data yet'; return;
-      }
-      const w=d.weather;
-      const wc=w.weathercode!=null?w.weathercode:0;
-      icon.textContent=WMO_ICON[wc]||'—';
-      temp.textContent=typeof w.temperature==='number'?w.temperature.toFixed(1):'—';
-      cond.style.fontStyle='normal'; cond.style.color='';
-      cond.textContent=w.condition||'';
-      const wspd=w.wind_speed!=null?w.wind_speed:'—';
-      const whum=w.humidity!=null?w.humidity:'—';
-      wind.textContent='Wind '+wspd+' km/h '+wDir(w.wind_direction)+' · Humidity '+whum+'%';
-      // Update map marker popup if map is loaded
-      const mk=markers[s.id];
-      if(mk){
-        mk.setPopupContent(
-          '<b style="font-size:13px">'+(s.alt?s.name+' · '+s.alt:s.name)+'</b><br>'+
-          '<span style="font-size:11px;color:#6B8499">'+s.region+'</span><br>'+
-          '<span style="font-size:18px">'+(WMO_ICON[wc]||'')+'</span> '+
-          '<b style="font-size:15px">'+(typeof w.temperature==='number'?w.temperature.toFixed(1):'—')+'°C</b> '+
-          (w.condition||'')+'<br>'+
-          '<span style="font-size:11px;color:#6B8499">Wind '+wspd+' km/h '+wDir(w.wind_direction)+'</span><br>'+
-          '<a href="'+s.id+'/" style="font-size:12px;color:#005FA3;font-weight:700">Open dashboard →</a>',
-          {maxWidth:220}
-        );
-      }
-    });
-});
-
-// ── Map (Leaflet) — wrapped in try/catch so a tile/CDN error never breaks the cards ──
-try {
-const map = L.map('map',{zoomControl:true,scrollWheelZoom:true}).setView([70.2,-136],5);
-
-// NASA GIBS MODIS tiles — yesterday's date (GIBS typically 1-day lag)
-const _gibsDate = (d => {
-  d.setUTCDate(d.getUTCDate()-1);
-  return d.toISOString().slice(0,10);
-})(new Date());
-const _gibsUrl = (layer) =>
-  `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${layer}/default/${_gibsDate}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`;
-
-const modisTerraTile = L.tileLayer(_gibsUrl('MODIS_Terra_CorrectedReflectance_TrueColor'),
-  {maxZoom:9, tileSize:256, attribution:'NASA · MODIS Terra · '+_gibsDate, crossOrigin:true});
-const modisAquaTile  = L.tileLayer(_gibsUrl('MODIS_Aqua_CorrectedReflectance_TrueColor'),
-  {maxZoom:9, tileSize:256, attribution:'NASA · MODIS Aqua · '+_gibsDate,  crossOrigin:true});
-const osmTile        = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-  {maxZoom:18, attribution:'© OpenStreetMap contributors'});
-const coastlineTile  = L.tileLayer(
-  'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/Coastlines_15m/default/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png',
-  {maxZoom:8, tileSize:256, attribution:'NASA GIBS · Coastlines', crossOrigin:true, opacity:1});
-
-// Start with MODIS Terra; fall back to OSM if tiles error out
-let _modisErrorCount = 0;
-modisTerraTile.on('tileerror', () => {
-  _modisErrorCount++;
-  if (_modisErrorCount === 3 && !map.hasLayer(osmTile)) {
-    map.removeLayer(modisTerraTile);
-    osmTile.addTo(map);
-  }
-});
-modisTerraTile.addTo(map);
-coastlineTile.addTo(map);
-
-L.control.layers(
-  {['MODIS Terra · '+_gibsDate]: modisTerraTile,
-   ['MODIS Aqua · '+_gibsDate]:  modisAquaTile,
-   'OpenStreetMap':               osmTile},
-  {'Coastlines': coastlineTile},
-  {position:'topright', collapsed:false}
-).addTo(map);
-
-SITES.forEach(s=>{
-  const m=L.marker([s.lat,s.lon],{icon:makeIcon(s.type)}).addTo(map);
-  const label=s.alt ? `${s.name} · ${s.alt}` : s.name;
-  m.bindPopup(
-    `<b style="font-size:13px">${label}</b><br>`+
-    `<span style="font-size:11px;color:#6B8499">${s.region}</span><br>`+
-    `<a href="${s.id}/" style="font-size:12px;color:#005FA3;font-weight:700">Open dashboard →</a>`,
-    {maxWidth:200}
-  );
-  m.on('click',()=>m.openPopup());
-  markers[s.id]=m;
-});
-
-// ── Wind particle animation ──────────────────────────────────────────────────
-let windGrid = null;
-
-function windAt(lat, lon) {
-  if (!windGrid) return {u:0,v:0,speed:0};
-  const {bounds,nx,ny,u:uG,v:vG} = windGrid;
-  const iF=(lon-bounds.west)/(bounds.east-bounds.west)*(nx-1);
-  const jF=(lat-bounds.south)/(bounds.north-bounds.south)*(ny-1);
-  const i0=Math.max(0,Math.min(nx-2,Math.floor(iF)));
-  const j0=Math.max(0,Math.min(ny-2,Math.floor(jF)));
-  const i1=i0+1,j1=j0+1,di=iF-i0,dj=jF-j0;
-  const bl=g=>g[j0][i0]*(1-di)*(1-dj)+g[j0][i1]*di*(1-dj)+g[j1][i0]*(1-di)*dj+g[j1][i1]*di*dj;
-  const u=bl(uG),v=bl(vG);
-  return {u,v,speed:Math.sqrt(u*u+v*v)};
-}
-
-const windCanvas = document.createElement('canvas');
-windCanvas.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:600;';
-document.getElementById('map').appendChild(windCanvas);
-const wctx = windCanvas.getContext('2d');
-
-function resizeWind(){
-  const s=map.getSize();
-  if(windCanvas.width!==s.x)windCanvas.width=s.x;
-  if(windCanvas.height!==s.y)windCanvas.height=s.y;
-}
-map.on('resize',resizeWind); resizeWind();
-
-const N_PARTS=500, TRAIL=16;
-let parts=[], partsReady=false;
-
-function spawn(){
-  const b=map.getBounds();
-  const gb=windGrid?windGrid.bounds:{south:55,north:76,west:-175,east:-90};
-  return {
-    lat:Math.max(b.getSouth(),gb.south)+Math.random()*(Math.min(b.getNorth(),gb.north)-Math.max(b.getSouth(),gb.south)),
-    lon:Math.max(b.getWest(),gb.west)+Math.random()*(Math.min(b.getEast(),gb.east)-Math.max(b.getWest(),gb.west)),
-    age:Math.random()*80, trail:[]
-  };
-}
-function initWind(){
-  parts=Array.from({length:N_PARTS},spawn); partsReady=true;
-}
-
-function wColor(sp){
-  const k=sp*3.6;
-  const s=[[1,[180,200,215]],[5,[150,190,210]],[11,[120,180,190]],[19,[100,170,140]],
-            [28,[140,170,80]],[38,[200,170,50]],[49,[220,140,40]],[61,[220,100,40]],[74,[200,60,40]]];
-  for(const[m,c]of s)if(k<=m)return`rgba(${c},`;
-  return'rgba(80,0,80,';
-}
-
-function windStep(){
-  wctx.clearRect(0,0,windCanvas.width,windCanvas.height);
-  if(partsReady)try{
-    parts.forEach(p=>{
-      if(!isFinite(p.lat)||!isFinite(p.lon)){Object.assign(p,spawn());return;}
-      const w=windAt(p.lat,p.lon);
-      const p0=map.latLngToContainerPoint([p.lat,p.lon]);
-      const spd=w.speed||0.01;
-      const fac=Math.min(spd/5,2.5)+0.15;
-      const dx=(w.u/spd)*1.8*fac, dy=-(w.v/spd)*1.8*fac;
-      p.trail.push({x:p0.x,y:p0.y});
-      if(p.trail.length>TRAIL)p.trail.shift();
-      const col=wColor(w.speed);
-      for(let i=1;i<p.trail.length;i++){
-        wctx.strokeStyle=col+(i/p.trail.length*0.75)+')';
-        wctx.lineWidth=1.5;
-        wctx.beginPath();
-        wctx.moveTo(p.trail[i-1].x,p.trail[i-1].y);
-        wctx.lineTo(p.trail[i].x,p.trail[i].y);
-        wctx.stroke();
-      }
-      const ll=map.containerPointToLatLng(L.point(p0.x+dx,p0.y+dy));
-      p.lat=ll.lat; p.lon=ll.lng; p.age+=1;
-      const gb=windGrid?windGrid.bounds:null;
-      if(p.age>90||(gb&&(p.lat<gb.south||p.lat>gb.north||p.lon<gb.west||p.lon>gb.east))
-         ||p0.x<-20||p0.x>windCanvas.width+20||p0.y<-20||p0.y>windCanvas.height+20)
-        Object.assign(p,spawn());
-    });
-  }catch(e){console.warn('[wind]',e);}
-  requestAnimationFrame(windStep);
-}
-windStep();
-
-// Reset particle trails on pan/zoom so they don't streak across the redrawn map
-map.on('movestart zoomstart',()=>{ parts.forEach(p=>p.trail=[]); });
-
-// Fetch wind grid (generated by update_portal_data workflow → docs/data/)
-fetch('data/wind_grid_latest.json?t='+Date.now())
-  .then(r=>r.ok?r.json():null).catch(()=>null)
-  .then(g=>{ if(g){windGrid=g; initWind();} });
-
-} catch(e) { console.warn('[map init]', e); }
-// ── Add to Home Screen (PWA install prompt) ──
-let _deferredInstall = null;
-window.addEventListener('beforeinstallprompt', e => {
-  e.preventDefault();
-  _deferredInstall = e;
-  const btn = document.getElementById('installBtn');
-  if (btn) btn.style.display = '';
-});
-var _installBtn=document.getElementById('installBtn'); if(_installBtn) _installBtn.addEventListener('click', async () => {
-  if (!_deferredInstall) return;
-  _deferredInstall.prompt();
-  const { outcome } = await _deferredInstall.userChoice;
-  if (outcome === 'accepted') {
-    const btn = document.getElementById('installBtn');
-    if (btn) btn.style.display = 'none';
-  }
-  _deferredInstall = null;
-});
-window.addEventListener('appinstalled', () => {
-  const btn = document.getElementById('installBtn');
-  if (btn) btn.style.display = 'none';
-});
-</script>
-<script data-goatcounter="https://hlantuit.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<script type="application/json" id="site">{"lat":70,"lon":-137,"offset":-21600,"url":"https://api.open-meteo.com/v1/forecast?latitude=71.2906,70.2553,69.59,68.9936,68.7492,68.2237,68.3607,68.74,69.4787,69.4541,71.9884,69.351,70.7367&longitude=-156.7887,-148.3372,-139.099,-137.3897,-136.4851,-135.0133,-133.723,-133.5,-133.6156,-133.0374,-125.255,-124.0712,-117.7707&timezone=America/Anchorage,America/Anchorage,America/Inuvik,America/Inuvik,America/Inuvik,America/Inuvik,America/Inuvik,America/Inuvik,America/Inuvik,America/Inuvik,America/Inuvik,America/Inuvik,America/Inuvik&timeformat=unixtime&forecast_days=10&past_days=1&models=gem_seamless&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,rain,snowfall,cloud_cover","bulletin":["warn","now","wind","wet","sea","light"],"lines":[[60.0,-141.0,69.65,-141.0,"Alaska / Yukon border"]],"places":[{"id":"barrow","name":"Utqiaġvik","lat":71.2906,"lon":-156.7887,"country":"US","side":"r","rank":2,"sea":true,"measured":true,"station":"PABR"},{"id":"prudhoe-bay","name":"Prudhoe Bay","lat":70.2553,"lon":-148.3372,"country":"US","side":"r","rank":6,"sea":true,"measured":true,"station":"PASC"},{"id":"herschel","name":"Herschel Island","lat":69.59,"lon":-139.099,"country":"CA","side":"l","rank":1,"sea":true,"measured":false},{"id":"shingle-point","name":"Shingle Point","lat":68.9936,"lon":-137.3897,"country":"CA","side":"l","rank":9,"sea":true,"measured":false},{"id":"police-cabin","name":"Police Cabin Lake","lat":68.7492,"lon":-136.4851,"country":"CA","side":"l","rank":11,"sea":false,"measured":false},{"id":"aklavik","name":"Aklavik","lat":68.2237,"lon":-135.0133,"country":"CA","side":"l","rank":8,"sea":false,"measured":true},{"id":"inuvik","name":"Inuvik","lat":68.3607,"lon":-133.723,"country":"CA","side":"r","rank":0,"sea":false,"measured":true},{"id":"trail-valley","name":"Trail Valley Creek","lat":68.74,"lon":-133.5,"country":"CA","side":"r","rank":10,"sea":false,"measured":false},{"id":"hendrickson-island","name":"Hendrickson Island","lat":69.4787,"lon":-133.6156,"country":"CA","side":"r","rank":12,"sea":true,"measured":false},{"id":"tuktoyaktuk","name":"Tuktoyaktuk","lat":69.4541,"lon":-133.0374,"country":"CA","side":"r","rank":3,"sea":true,"measured":true},{"id":"sachs-harbour","name":"Sachs Harbour","lat":71.9884,"lon":-125.255,"country":"CA","side":"r","rank":4,"sea":true,"measured":true},{"id":"paulatuk","name":"Paulatuk","lat":69.351,"lon":-124.0712,"country":"CA","side":"r","rank":7,"sea":true,"measured":true},{"id":"ulukhaktok","name":"Ulukhaktok","lat":70.7367,"lon":-117.7707,"country":"CA","side":"l","rank":5,"sea":true,"measured":true}],"cams":[{"place":"barrow","site":179,"cams":[{"id":10565,"looks":"north-east"},{"id":10566,"looks":"east"},{"id":10567,"looks":"south"},{"id":10568,"looks":"south-west"}]},{"place":"prudhoe-bay","site":13,"cams":[{"id":11666,"looks":"north"},{"id":11667,"looks":"east"},{"id":11668,"looks":"south"},{"id":11669,"looks":"south-west"}]},{"place":"aklavik","site":505,"cams":[{"id":11731,"looks":"south-east"},{"id":11730,"looks":"north"}]},{"place":"paulatuk","site":519,"cams":[{"id":11819,"looks":"north"},{"id":11820,"looks":"south-west"}]}]}</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
+<script src="assets/core.js?v=8c758be2" defer></script>
+<script src="assets/front.js?v=8c758be2" defer></script>
+<script data-goatcounter="https://hlantuit.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>

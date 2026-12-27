@@ -1,0 +1,503 @@
+{
+ "about": "All settings of the portal. One entry per place, from west to east; take an entry out and the place is gone from the pages, the front page and the updates. mean: sea level that counts as zero, TOPAZ6 in its own height, tide gauges above chart datum.",
+ "groups": [
+  "Yukon coast",
+  "Mackenzie Delta",
+  "Amundsen Gulf",
+  "Alaska"
+ ],
+ "also": [
+  [67.4378, -134.8955, "Fort McPherson"],
+  [70.638, -160.02, "Wainwright"],
+  [70.467, -157.381, "Atqasuk"],
+  [70.1328, -143.6232, "Kaktovik"],
+  [70.209, -151.006, "Nuiqsut"],
+  [70.195, -148.462, "Deadhorse"]
+ ],
+ "lines": [
+  [60.0, -141.0, 69.65, -141.0, "Alaska / Yukon border"]
+ ],
+ "places": {
+  "barrow": {
+   "name": "Utqiaġvik",
+   "other": "Barrow",
+   "region": "North Slope of Alaska",
+   "group": "Alaska",
+   "country": "US",
+   "lat": 71.2906,
+   "lon": -156.7887,
+   "tz": "America/Anchorage",
+   "zoom": 10,
+   "side": "r",
+   "dot": [71.2906, -156.7887],
+   "sea": {
+    "topaz": {
+     "x": 550,
+     "y": 1693,
+     "km": 1.7,
+     "mean": -0.3315
+    },
+    "wave": [71.3, -156.7887]
+   },
+   "station": {
+    "id": "PABR",
+    "name": "Utqiaġvik airport"
+   },
+   "tide": {
+    "service": "NOAA",
+    "code": "9494935",
+    "name": "Barrow Offshore",
+    "mean": 0,
+    "gauge": false
+   },
+   "webcams": {
+    "site": 179,
+    "place": "Utqiaġvik airport",
+    "cameras": [
+     {"id": 10565, "looks": "north-east"},
+     {"id": 10566, "looks": "east"},
+     {"id": 10567, "looks": "south"},
+     {"id": 10568, "looks": "south-west"}
+    ]
+   },
+   "rank": 2
+  },
+  "prudhoe-bay": {
+   "name": "Prudhoe Bay",
+   "other": "",
+   "region": "North Slope of Alaska",
+   "group": "Alaska",
+   "country": "US",
+   "lat": 70.2553,
+   "lon": -148.3372,
+   "tz": "America/Anchorage",
+   "zoom": 10,
+   "side": "r",
+   "dot": [70.2553, -148.3372],
+   "sea": {
+    "topaz": {
+     "x": 490,
+     "y": 1600,
+     "km": 32.5,
+     "mean": -0.3057
+    },
+    "wave": [70.5, -148.3372]
+   },
+   "station": {
+    "id": "PASC",
+    "name": "Deadhorse airport"
+   },
+   "tide": {
+    "service": "NOAA",
+    "code": "9497645",
+    "name": "Prudhoe Bay",
+    "mean": 0,
+    "gauge": true
+   },
+   "webcams": {
+    "site": 13,
+    "place": "Deadhorse airport",
+    "cameras": [
+     {"id": 11666, "looks": "north"},
+     {"id": 11667, "looks": "east"},
+     {"id": 11668, "looks": "south"},
+     {"id": 11669, "looks": "south-west"}
+    ]
+   },
+   "rank": 6
+  },
+  "herschel": {
+   "name": "Herschel Island",
+   "other": "Qikiqtaruk",
+   "region": "Yukon coast",
+   "group": "Yukon coast",
+   "country": "CA",
+   "lat": 69.59,
+   "lon": -139.099,
+   "tz": "America/Inuvik",
+   "zoom": 10.5,
+   "side": "l",
+   "dot": [69.5689, -138.9118],
+   "sea": {
+    "topaz": {
+     "x": 439,
+     "y": 1489,
+     "km": 8.1,
+     "mean": -0.2806
+    },
+    "wave": [70.0, -139.1]
+   },
+   "tide": {
+    "service": "CHS",
+    "code": "06525",
+    "id": "5cebf1df3d0f4a073c4bbced",
+    "name": "Herschel Island",
+    "mean": 0.46,
+    "gauge": false
+   },
+   "marine": {
+    "area": "m0000129",
+    "zone": "16000",
+    "name": "Yukon Coast"
+   },
+   "marks": [
+    [69.4121, -138.8996, "SSDC"]
+   ],
+   "rank": 1
+  },
+  "shingle-point": {
+   "name": "Shingle Point",
+   "other": "Tapqaq",
+   "region": "Yukon coast",
+   "group": "Yukon coast",
+   "country": "CA",
+   "lat": 68.9936,
+   "lon": -137.3897,
+   "tz": "America/Inuvik",
+   "zoom": 10,
+   "side": "l",
+   "dot": [68.9936, -137.3897],
+   "sea": {
+    "topaz": {
+     "x": 417,
+     "y": 1467,
+     "km": 14.2,
+     "mean": -0.2533
+    },
+    "wave": [69.7, -137.4]
+   },
+   "tide": {
+    "service": "CHS",
+    "code": "06505",
+    "id": "5cebf1df3d0f4a073c4bbceb",
+    "name": "Shingle Point",
+    "mean": 0.48,
+    "gauge": false
+   },
+   "marine": {
+    "area": "m0000129",
+    "zone": "16000",
+    "name": "Yukon Coast"
+   },
+   "rivers": [
+    {
+     "id": "10MC023",
+     "name": "Mackenzie River, Napoiak Channel above Shallow Bay",
+     "lat": 68.6357,
+     "lon": -134.9844
+    }
+   ],
+   "rank": 9
+  },
+  "police-cabin": {
+   "name": "Police Cabin Lake",
+   "other": "",
+   "region": "outer Mackenzie Delta",
+   "group": "Mackenzie Delta",
+   "country": "CA",
+   "lat": 68.7492,
+   "lon": -136.4851,
+   "tz": "America/Inuvik",
+   "zoom": 10.5,
+   "side": "l",
+   "dot": [68.7492, -136.4851],
+   "rivers": [
+    {
+     "id": "10MC023",
+     "name": "Mackenzie River, Napoiak Channel above Shallow Bay",
+     "lat": 68.6357,
+     "lon": -134.9844
+    },
+    {
+     "id": "10MC003",
+     "name": "Peel Channel above Aklavik",
+     "lat": 68.2037,
+     "lon": -135.1148
+    }
+   ],
+   "rank": 11
+  },
+  "aklavik": {
+   "name": "Aklavik",
+   "other": "",
+   "region": "Mackenzie Delta",
+   "group": "Mackenzie Delta",
+   "country": "CA",
+   "lat": 68.2237,
+   "lon": -135.0133,
+   "tz": "America/Inuvik",
+   "zoom": 10.5,
+   "side": "l",
+   "dot": [68.2237, -135.0133],
+   "station": {
+    "name": "Aklavik airport"
+   },
+   "rivers": [
+    {
+     "id": "10MC003",
+     "name": "Peel Channel above Aklavik",
+     "lat": 68.2037,
+     "lon": -135.1148
+    }
+   ],
+   "webcams": {
+    "site": 505,
+    "place": "Aklavik airport",
+    "cameras": [
+     {"id": 11731, "looks": "south-east"},
+     {"id": 11730, "looks": "north"}
+    ]
+   },
+   "rank": 8
+  },
+  "inuvik": {
+   "name": "Inuvik",
+   "other": "",
+   "region": "Mackenzie Delta",
+   "group": "Mackenzie Delta",
+   "country": "CA",
+   "lat": 68.3607,
+   "lon": -133.723,
+   "tz": "America/Inuvik",
+   "zoom": 10.5,
+   "side": "r",
+   "dot": [68.3607, -133.723],
+   "station": {
+    "name": "Inuvik airport"
+   },
+   "rivers": [
+    {
+     "id": "10LC002",
+     "name": "Mackenzie River, East Channel at Inuvik",
+     "lat": 68.3908,
+     "lon": -133.7757
+    }
+   ],
+   "rank": 0
+  },
+  "trail-valley": {
+   "name": "Trail Valley Creek",
+   "other": "",
+   "region": "tundra north of Inuvik",
+   "group": "Mackenzie Delta",
+   "country": "CA",
+   "lat": 68.74,
+   "lon": -133.5,
+   "tz": "America/Inuvik",
+   "zoom": 10.5,
+   "side": "r",
+   "dot": [68.74, -133.5],
+   "rank": 10
+  },
+  "hendrickson-island": {
+   "name": "Hendrickson Island",
+   "other": "",
+   "region": "Kugmallit Bay",
+   "group": "Mackenzie Delta",
+   "country": "CA",
+   "lat": 69.4787,
+   "lon": -133.6156,
+   "tz": "America/Inuvik",
+   "zoom": 10.5,
+   "side": "r",
+   "dot": [69.4787, -133.6156],
+   "sea": {
+    "topaz": {
+     "x": 446,
+     "y": 1415,
+     "km": 46.5,
+     "mean": -0.2344
+    },
+    "wave": [70.0, -133.6]
+   },
+   "tide": {
+    "service": "CHS",
+    "code": "06485",
+    "id": "5cebf1df3d0f4a073c4bbce7",
+    "name": "Tuktoyaktuk",
+    "mean": 0.45,
+    "gauge": true
+   },
+   "marine": {
+    "area": "m0000001",
+    "part": "southern half",
+    "zone": "14605",
+    "name": "Tuktoyaktuk, southern half"
+   },
+   "rivers": [
+    {
+     "id": "10LC012",
+     "name": "Mackenzie River, Middle Channel at Tununuk Point",
+     "lat": 69.0096,
+     "lon": -134.6898
+    }
+   ],
+   "rank": 12
+  },
+  "tuktoyaktuk": {
+   "name": "Tuktoyaktuk",
+   "other": "",
+   "region": "Beaufort Sea coast",
+   "group": "Mackenzie Delta",
+   "country": "CA",
+   "lat": 69.4541,
+   "lon": -133.0374,
+   "tz": "America/Inuvik",
+   "zoom": 10.5,
+   "side": "r",
+   "dot": [69.4541, -133.0374],
+   "sea": {
+    "topaz": {
+     "x": 445,
+     "y": 1407,
+     "km": 45.7,
+     "mean": -0.2346
+    },
+    "wave": [70.2, -133.0]
+   },
+   "station": {
+    "name": "Tuktoyaktuk airport"
+   },
+   "tide": {
+    "service": "CHS",
+    "code": "06485",
+    "id": "5cebf1df3d0f4a073c4bbce7",
+    "name": "Tuktoyaktuk",
+    "mean": 0.45,
+    "gauge": true
+   },
+   "marine": {
+    "area": "m0000001",
+    "part": "southern half",
+    "zone": "14605",
+    "name": "Tuktoyaktuk, southern half"
+   },
+   "rank": 3
+  },
+  "sachs-harbour": {
+   "name": "Sachs Harbour",
+   "other": "",
+   "region": "Banks Island",
+   "group": "Amundsen Gulf",
+   "country": "CA",
+   "lat": 71.9884,
+   "lon": -125.255,
+   "tz": "America/Inuvik",
+   "zoom": 10,
+   "side": "r",
+   "dot": [71.9884, -125.255],
+   "sea": {
+    "topaz": {
+     "x": 533,
+     "y": 1319,
+     "km": 8.4,
+     "mean": -0.298
+    },
+    "wave": [72.5, -126.0]
+   },
+   "station": {
+    "name": "Sachs Harbour airport"
+   },
+   "tide": {
+    "service": "CHS",
+    "code": "06424",
+    "id": "5cebf1de3d0f4a073c4bb9eb",
+    "name": "Sachs Harbour",
+    "mean": 0.16,
+    "gauge": false
+   },
+   "marine": {
+    "area": "m0000019",
+    "zone": "00800",
+    "name": "Banks"
+   },
+   "rank": 4
+  },
+  "paulatuk": {
+   "name": "Paulatuk",
+   "other": "",
+   "region": "Darnley Bay",
+   "group": "Amundsen Gulf",
+   "country": "CA",
+   "lat": 69.351,
+   "lon": -124.0712,
+   "tz": "America/Inuvik",
+   "zoom": 10,
+   "side": "r",
+   "dot": [69.351, -124.0712],
+   "sea": {
+    "topaz": {
+     "x": 441,
+     "y": 1288,
+     "km": 6.6,
+     "mean": -0.2875
+    },
+    "wave": [70.0, -123.5]
+   },
+   "station": {
+    "name": "Paulatuk airport"
+   },
+   "tide": {
+    "service": "CHS",
+    "code": "06350",
+    "id": "5cebf1de3d0f4a073c4bb9e5",
+    "name": "Paulatuk",
+    "mean": 0.52,
+    "gauge": false
+   },
+   "marine": {
+    "area": "m0000032",
+    "zone": "00200",
+    "name": "Amundsen"
+   },
+   "webcams": {
+    "site": 519,
+    "place": "Paulatuk airport",
+    "cameras": [
+     {"id": 11819, "looks": "north"},
+     {"id": 11820, "looks": "south-west"}
+    ]
+   },
+   "rank": 7
+  },
+  "ulukhaktok": {
+   "name": "Ulukhaktok",
+   "other": "",
+   "region": "Victoria Island",
+   "group": "Amundsen Gulf",
+   "country": "CA",
+   "lat": 70.7367,
+   "lon": -117.7707,
+   "tz": "America/Inuvik",
+   "zoom": 10,
+   "side": "l",
+   "dot": [70.7367, -117.7707],
+   "sea": {
+    "topaz": {
+     "x": 510,
+     "y": 1220,
+     "km": 2.6,
+     "mean": -0.289
+    },
+    "wave": [71.5, -118.0]
+   },
+   "station": {
+    "name": "Ulukhaktok airport"
+   },
+   "tide": {
+    "service": "CHS",
+    "code": "06380",
+    "id": "5cebf1e23d0f4a073c4bbfc7",
+    "name": "Ulukhaktok",
+    "mean": 0.46,
+    "gauge": true
+   },
+   "marine": {
+    "area": null,
+    "zone": "06300",
+    "name": "Ulukhaktok"
+   },
+   "rank": 5
+  }
+ }
+}

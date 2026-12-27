@@ -1,0 +1,91 @@
+name: Update
+
+# Once an hour: fetches the few things a browser cannot ask for itself (scripts/update.py). No pictures are stored.
+#
+# GitHub's own cron is best effort, "hourly" really came every 4 to 9 hours here. So the job keeps its own beat:
+#   1. it does its work,
+#   2. it waits until the next hh:13 UTC,
+#   3. it starts itself again.
+# If that chain ever breaks, the schedule below restarts it within a few hours, or by hand: Actions, Update, Run workflow.
+# The concurrency group keeps a single chain: a second start waits and replaces the one that was waiting before.
+# To stop it, cancel the run and disable the workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: 'Parts to fetch even if they are not due: webcams sea rivers climate forecast'
+        default: ''
+  schedule:
+    - cron: '37 */6 * * *'
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/
+            /data/*.json
+            /docs/
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch what is due
+        continue-on-error: true
+        env:
+          WHAT: ${{ inputs.what }}
+        run: |
+          pip install --quiet requests numpy pillow
+          timeout 900 python scripts/update.py $WHAT
+
+      - name: Save what changed
+        continue-on-error: true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs data/rivers.json data/temperature.json
+          if git diff --cached --quiet; then echo "Nothing new"; exit 0; fi
+          git commit --quiet -m "Update data [skip ci]"
+          for i in 1 2 3 4 5; do
+            git push --quiet && exit 0
+            sleep $((i * 4))
+            git pull --quiet --rebase || git rebase --abort
+          done
+          exit 1
+
+      - name: Start the weekly check on Monday mornings
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          last=$(python -c "import json; print(json.load(open('docs/data/check.json'))['t'])" || echo 0)
+          hour=$((10#$(date -u +%H)))
+          if [ "$(date -u +%u)" = 1 ] && [ $hour -ge 6 ] && [ $hour -le 9 ] && [ $(( $(date +%s) - last )) -gt 260000 ]; then
+            gh workflow run check.yml --ref main
+          fi
+
+      - name: Wait for the next hh:13 UTC
+        if: ${{ !cancelled() }}
+        run: |
+          NOW=$(date +%s); S=$(( (13*60 - NOW % 3600 + 7200) % 3600 ))
+          [ $S -lt 300 ] && S=$((S + 3600))
+          echo "Sleeping $S s"; sleep $S
+
+      - name: Start the next run
+        if: ${{ !cancelled() }}
+        run: gh workflow run update.yml --ref main

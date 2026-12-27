@@ -1,58 +1,11 @@
-// Alfred Portal service worker
-// HTML pages: network-first (always get latest, fall back to cache when offline)
-// Static assets (logo, manifest): cache-first
-// data.json and images: always network-first (live data, never stale)
-
-const CACHE = 'alfred-portal-v2';
-const SHELL_STATIC = [
-  './alfred-logo.png',
-  './manifest.json',
-];
-
-self.addEventListener('install', e => {
-  e.waitUntil(
-    caches.open(CACHE).then(c => c.addAll(SHELL_STATIC))
-  );
-  self.skipWaiting();
-});
-
-self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
-});
-
+/* Opens the last copy of the page when there is no connection. Always asks the network first, so a reload shows the newest.
+   Written by scripts/build_pages.py. */
+const CACHE = 'alfred-3';
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k.startsWith('alfred') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
-  const url = new URL(e.request.url);
-  const path = url.pathname;
-
-  // Always network for live data and images
-  if (path.endsWith('data.json') || path.includes('/img/') || path.includes('/data/')) {
-    e.respondWith(
-      fetch(e.request).catch(() => caches.match(e.request))
-    );
-    return;
-  }
-
-  // Network-first for HTML — always serve the latest page, cache only for offline
-  if (e.request.mode === 'navigate' || path.endsWith('.html') || path.endsWith('/')) {
-    e.respondWith(
-      fetch(e.request)
-        .then(res => {
-          const clone = res.clone();
-          caches.open(CACHE).then(c => c.put(e.request, clone));
-          return res;
-        })
-        .catch(() => caches.match(e.request))
-    );
-    return;
-  }
-
-  // Cache-first for other static assets (logo, manifest, fonts)
-  e.respondWith(
-    caches.match(e.request).then(cached => cached || fetch(e.request))
-  );
+  const u = new URL(e.request.url), own = u.origin === location.origin, lib = u.host === 'unpkg.com';
+  if (e.request.method !== 'GET' || !(own || lib)) return;
+  const key = own ? u.origin + u.pathname : e.request.url;
+  e.respondWith(fetch(e.request).then(r => { if (r.ok) { const c = r.clone(); e.waitUntil(caches.open(CACHE).then(s => s.put(key, c))); } return r; }, () => caches.match(key).then(r => r || Response.error())));
 });

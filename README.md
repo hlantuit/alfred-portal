@@ -51,6 +51,6 @@ To run either at once: Actions, choose the job, Run workflow.
 
 Every page ends with a table of its sources and links. It is written by `build_pages.py` from what the page really shows.
 
-## Left over from the earlier portal
+## The earlier portal
 
-Not used by the site any more: `scripts/generate_*.py`, `scripts/update_sar_images.py`, `scripts/build_community_dashboards.py`, `dashboard_lib.py`, `blocks/`, `cache/`, `communities/`, `docs/*/data.json`, `docs/data/fog_feed_10day.json`, `docs/data/wind_grid_latest.json`, `data/conditions_latest.json`, `data/sites.json`, `data/wind_grid_latest.json`, `index.html` in the main folder and `ALFRED_PORTAL_PLAN.md`.
+The portal of July to December 2026, with its programs, data files and generated pictures, was removed at the end of December 2026. The history still has all of it: `352231643` is the last commit with the programs, `d9c528d16` the last one with the pictures. To see one file from there: `git show 352231643:<path>`.

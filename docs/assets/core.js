@@ -123,7 +123,9 @@ const SAT = {
   s1: { layer: 'OPERA_L2_Radiometric_Terrain_Corrected_SAR_Sentinel-1', name: 'Sentinel-1 radar', cmr: 'OPERA_L2_RTC-S1_V1', a: 0, b: 118, g: .62 },
   ni: { layer: 'NISAR_L2_Geocoded_Polarimetric_Covariance', name: 'NISAR radar', cmr: 'NISAR_L2_GCOV_V1', a: 6, b: 92, g: .88 },
   night: { layer: 'VIIRS_NOAA21_DayNightBand', name: 'NOAA-21, night camera', cmr: 'VJ202DNB_NRT', auto: 1.15 },
-  day: { layer: 'VIIRS_NOAA21_CorrectedReflectance_TrueColor', name: 'NOAA-21', cmr: 'VJ202IMG_NRT' },
+  night20: { layer: 'VIIRS_NOAA20_DayNightBand', name: 'NOAA-20, night camera', cmr: 'VJ102DNB_NRT', auto: 1.15 },
+  day: { layer: 'VIIRS_NOAA21_CorrectedReflectance_TrueColor', name: 'NOAA-21', cmr: 'VJ202IMG_NRT', black: true },      // black: where the sun is too low, the image is solid black
+  day20: { layer: 'VIIRS_NOAA20_CorrectedReflectance_TrueColor', name: 'NOAA-20', cmr: 'VJ102IMG_NRT', black: true },
   pass: { layer: 'VIIRS_NOAA20_CorrectedReflectance_TrueColor_Granule', name: 'NOAA-20', cmr: 'VJ102IMG_NRT', polar: true },
   s2: { layer: 'visual', name: 'Sentinel-2' },
 };
@@ -132,6 +134,7 @@ const tone = (a, b, g) => { const out = new Uint8ClampedArray(768); for (let v =
 const pic1 = url => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = no; i.src = url; });
 const pic = url => pic1(url).catch(() => new Promise(r => setTimeout(r, 1800)).then(() => pic1(url)));      // a lost request is repeated once
 const sheetOf = (w, h = w) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; };
+const filled = (q, m, black) => q[m + 3] > 0 && !(black && Math.max(q[m], q[m + 1], q[m + 2]) < 9);           // does an image have something to show at this pixel?
 const MERC = 20037508.342789244;
 const merc = (lat, lon) => [lon * MERC / 180, Math.log(Math.tan((90 + lat) * Math.PI / 360)) * MERC / Math.PI];
 /* longitude and latitude to the polar map grid (EPSG:3413) in which NASA keeps the single overpasses */
@@ -139,7 +142,7 @@ const polar = (() => { const e = .0818191908426, a = 6378137, ts = p => Math.tan
 
 const KEYS = {
   radar: '<i></i><div><span>smooth ice, calm water</span><span>rough ice, land</span></div><p>Radar sees through darkness and cloud. It shows how rough the surface is, not how thick the ice is.</p>',
-  night: '<i></i><div><span>open water, new ice</span><span>snow, ice, cloud</span></div><p>Taken by moonlight and twilight. Coarser than radar, and clouds hide the ice.</p>',
+  night: '<i></i><div><span>open water, new ice</span><span>snow, ice, cloud</span></div><p>Taken by moonlight and twilight. Coarser than radar, and clouds hide the ice. Bright streaks are often northern lights.</p>',
   colour: '<p>What the eye would see. White can be snow, ice or cloud.</p>',
   sharp: '<p>What the eye would see, in 10 metre detail. White can be snow, ice or cloud.</p>',
   snow: '<p class="sw"><b style="background:#5fd6ff"></b>snow on land</p><p class="sw"><b style="background:#8d979e"></b>cloud, no view</p><p>Below it the land without snow and cloud. Snow on the sea ice is left out.</p>',
@@ -172,10 +175,20 @@ function satMap(o) {
     for (let y = 0, m = 0; y < px; y++) { const r = (y * n / px | 0) * n; for (let x = 0; x < px; x++, m += 4) { const z = zone[r + (x * n / px | 0)]; if (!z || (z === 1 && q[m] + q[m + 1] + q[m + 2] < 45)) q[m + 3] = 0; } }
     g.putImageData(d, 0, 0);
   }
+  /* the strip of a camera has a ragged, bright rim: it is taken off, and the edge fades into what lies below. True if there is no edge */
+  function soften(g, px, mask, black) {
+    const n = mask.width, [c, k] = sheetOf(n); k.drawImage(mask, 0, 0); const d = k.getImageData(0, 0, n, n), a = d.data; let on = Uint8Array.from({ length: n * n }, (_, m) => filled(a, m * 4, black));
+    const round = m => { const i = m % n, j = m / n | 0; let q = 0; for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) q += on[clamp(j + v, 0, n - 1) * n + clamp(i + u, 0, n - 1)]; return q; };
+    if (black) on = on.map((v, m) => v || round(m) > 4);                             // a single dark spot in the sea is no gap
+    for (let k = black ? 2 : 1; k--;) on = on.map((_, m) => round(m) === 9);
+    if (on.every(v => v)) return true;
+    on.forEach((v, m) => { a[m * 4 + 3] = v ? 255 : 0; });
+    k.putImageData(d, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(c, 0, 0, px, px); g.globalCompositeOperation = 'source-over'; return false;
+  }
   /* one image as tiles */
   const colours = (g, px, lut) => { const d = g.getImageData(0, 0, px, px), q = d.data; for (let i = 0; i < q.length; i += 4) { const v = ((q[i] * 77 + q[i + 1] * 150 + q[i + 2] * 29) >> 8) * 3; q[i] = lut[v]; q[i + 1] = lut[v + 1]; q[i + 2] = lut[v + 2]; } g.putImageData(d, 0, 0); };
   async function gibsTile(g, p, a, b, px) {
-    const sat = SAT[p.sat], [c, h] = sheetOf(px);
+    const sat = SAT[p.sat], [c, h] = sheetOf(px); let whole = false;
     if (sat.polar) {                                   // redrawn from the polar grid, pixel by pixel
       const n = 96, X = new Float64Array(px * px), Y = new Float64Array(px * px), R = new Float64Array(px); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (let j = 0; j < px; j++) R[j] = Math.atan(Math.sinh((a.y + (b.y - a.y) * (j + .5) / px) / 6378137)) / RAD;
@@ -189,10 +202,10 @@ function satMap(o) {
       const u = `${GIBS(3857)}&LAYERS=${sat.layer}&TIME=${p.day}&BBOX=${a.x},${b.y},${b.x},${a.y}`;
       const [img, mask] = await Promise.all([pic(`${u}&FORMAT=image/jpeg&WIDTH=${px}&HEIGHT=${px}`), pic(`${u}&FORMAT=image/png&TRANSPARENT=true&WIDTH=64&HEIGHT=64`)]);
       h.drawImage(img, 0, 0, px, px);
-      cut(h, px, mask);
+      if (sat.b) cut(h, px, mask); else whole = soften(h, px, mask, sat.black);
       const lut = p.lut || (sat.b ? sat.lut || (sat.lut = tone(sat.a, sat.b, sat.g)) : null); if (lut) colours(h, px, lut);
     }
-    g.drawImage(c, 0, 0);
+    g.drawImage(c, 0, 0); return whole;
   }
   /* Sentinel-2 comes ready cut into map tiles; black means no data */
   async function pcTile(g, p, c, px, extra) { const [t, h] = sheetOf(px), img = await pic(`${PC}/data/v1/mosaic/${p.search}/tiles/WebMercatorQuad/${c.z}/${c.x}/${c.y}@2x?collection=sentinel-2-l2a&${extra}`); h.drawImage(img, 0, 0, px, px); return [t, h]; }
@@ -208,6 +221,9 @@ function satMap(o) {
         : look === 'snow' ? Promise.all([pcTile(g, p, q, px, SCL({ 11: [95, 214, 255, 235] })), pcTile(g, p, q, px, SCL({ 8: [141, 151, 158, 205], 9: [141, 151, 158, 225], 10: [141, 151, 158, 120] })), land]).then(([[sn, h], [cl]]) => {
           if (rings) { h.globalCompositeOperation = 'destination-in'; h.beginPath(); for (const r of rings) r.forEach(([la, lo], i) => { const [x, y] = merc(la, lo), X = (x - a.x) / (b.x - a.x) * px, Y = (a.y - y) / (a.y - b.y) * px; i ? h.lineTo(X, Y) : h.moveTo(X, Y); }); h.fill('evenodd'); }
           g.drawImage(sn, 0, 0); g.drawImage(cl, 0, 0); })
+        : p.sat && p.parts ? (async () => {            // the older image is asked for only where the newer one ends
+          const [t, h] = sheetOf(px), [u, k] = sheetOf(px); if (!await gibsTile(h, p, a, b, px).catch(() => false)) await gibsTile(k, p.parts[0], a, b, px).catch(() => {});
+          g.drawImage(u, 0, 0); g.drawImage(t, 0, 0); })()
         : Promise.all((p.parts || [p]).map(q => { const [t, h] = sheetOf(px); return gibsTile(h, q, a, b, px).then(() => t, () => null); })).then(l => l.forEach(t => t && g.drawImage(t, 0, 0)));
       job.then(() => done(null, cv), () => done(null, cv));
       return cv;
@@ -229,10 +245,10 @@ function satMap(o) {
   for (const k of o.order) G[k] = { key: KEYS[k] };
   const box = () => { const b = map.getBounds(); return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(v => v.toFixed(2)).join(','); };
   const source = p => p.sat === 's2' ? [`https://browser.dataspace.copernicus.eu/?zoom=${Math.round(map.getZoom())}&lat=${o.lat}&lng=${o.lon}&datasetId=S2_L2A_CDAS&fromTime=${p.day}T00:00:00.000Z&toTime=${p.day}T23:59:59.999Z&layerId=1_TRUE_COLOR`, 'Copernicus Browser']
-    : [`https://worldview.earthdata.nasa.gov/?v=${box()}&l=${(p.parts ? [...new Set(p.parts.map(q => q.sat))] : [p.sat]).map(k => SAT[k].layer).join(',')},Coastlines_15m&t=${p.time || p.day}`, 'NASA Worldview'];
+    : [`https://worldview.earthdata.nasa.gov/?v=${box()}&l=${(p.sat ? [p.sat] : [...new Set(p.parts.map(q => q.sat))]).map(k => SAT[k].layer).join(',')},Coastlines_15m&t=${p.time || p.day}`, 'NASA Worldview'];
   function caption(p) {
     const n = nb(p.name || SAT[p.sat].name);
-    if (p.daily) return `${dow(p.t).slice(0, 3)} ${dm(p.t)}<span>${n}${p.last ? `, latest at ${hm(p.last)}` : ''}</span>`;
+    if (p.daily) return `${dow(p.t).slice(0, 3)} ${dm(p.t)}${p.last && p.last - p.first < 1500 ? `, ${hm(p.last)}` : ''}<span>${n}${p.last && p.last - p.first >= 1500 ? `, ${hm(p.first)} to ${hm(p.last)}` : ''}${p.rest ? `, the rest from ${dayNo(p.rest) === dayNo(p.t) ? hm(p.rest) : dow(p.rest)}` : ''}</span>`;
     const e = p.all && p.all.length > 1 ? p.all[0] : null;
     return `${dow(p.t).slice(0, 3)} ${dm(p.t)}, ${hm(p.t)}<span>${n}${e ? `, also ${dayNo(e) === dayNo(p.t) ? '' : dow(e).slice(0, 3) + ' '}${hm(e)}` : ''}${p.cloud != null ? `, ${num(p.cloud)} % cloud` : ''}</span>`;
   }
@@ -244,7 +260,7 @@ function satMap(o) {
     const [url, name] = source(p); $('#layer-key').innerHTML = g.key + `<p><a href="${url}" target="_blank" rel="noopener">View at source: ${name}</a></p>`;
     neat();                                            // the legend changes the height of the panel
     if (p.need && !p.search) { try { p.search = await p.need(); } catch { $('#pass-text').innerHTML = caption(p) + '<span>does not load right now</span>'; return; } }
-    await stretch(p); if (mine !== group + idx) return;
+    await Promise.all((p.parts || [p]).map(stretch)); if (mine !== group + idx) return;
     const look = group === 'sharp' || group === 'snow' ? group : null, next = new Sheet({ pass: p, look, bounds: o.bounds }), old = cur; cur = next;
     if (look && !under) under = L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg', { pane: 'ground', bounds: o.bounds, maxNativeZoom: 13 });
     if (under) look ? under.addTo(map) : under.remove();
@@ -302,11 +318,27 @@ function satMap(o) {
 
 /* ------------------------------------------------------------------ which images exist */
 /* share of a square around a point that an image really covers, 0 to 1 */
-async function covered(p, lat, lon, half = 9000) {
-  const sat = SAT[p.sat], n = 16, e = sat.polar ? 3413 : 3857, k = sat.polar ? half : half / Math.cos(lat * RAD), [x, y] = sat.polar ? polar(lat, lon) : merc(lat, lon);
-  try { const m = await pic(`${GIBS(e)}&LAYERS=${sat.layer}&TIME=${p.time || p.day}&BBOX=${x - k},${y - k},${x + k},${y + k}&FORMAT=image/png&TRANSPARENT=true&WIDTH=${n}&HEIGHT=${n}`), [, g] = sheetOf(n); g.drawImage(m, 0, 0); const q = g.getImageData(0, 0, n, n).data; let c = 0; for (let i = 3; i < q.length; i += 4) c += q[i] > 0; return c / n / n; } catch { return 0; }
+const covered = (p, lat, lon, half = 9000) => coverage(p, lat, lon, half, half).then(c => c[0]);
+/* the same for a small square and for a wide one around it, from one look */
+async function coverage(p, lat, lon, half, wide) {
+  const sat = SAT[p.sat], n = wide > half ? 48 : 16, e = sat.polar ? 3413 : 3857, k = sat.polar ? wide : wide / Math.cos(lat * RAD), [x, y] = sat.polar ? polar(lat, lon) : merc(lat, lon), r = Math.max(1, n / 2 * half / wide);
+  try {
+    const m = await pic(`${GIBS(e)}&LAYERS=${sat.layer}&TIME=${p.time || p.day}&BBOX=${x - k},${y - k},${x + k},${y + k}&FORMAT=image/png&TRANSPARENT=true&WIDTH=${n}&HEIGHT=${n}`), [, g] = sheetOf(n); g.drawImage(m, 0, 0);
+    const q = g.getImageData(0, 0, n, n).data; let near = 0, of = 0, all = 0;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const on = filled(q, (j * n + i) * 4, sat.black); all += on; if (Math.abs(i + .5 - n / 2) < r && Math.abs(j + .5 - n / 2) < r) { of++; near += on; } }
+    return [near / of, all / n / n];
+  } catch { return [0, 0]; }
 }
-const cmr = (sn, lat, lon, more = '') => getJSON(`https://cmr.earthdata.nasa.gov/search/granules.json?short_name=${sn}&point=${lon},${lat}&page_size=60&sort_key=-start_date${more}`).then(j => j.feed.entry);
+const cmr = (sn, lat, lon, box) => getJSON(`https://cmr.earthdata.nasa.gov/search/granules.json?short_name=${sn}&${box ? `bounding_box=${box}&page_size=200` : `point=${lon},${lat}&page_size=60`}&sort_key=-start_date`).then(j => j.feed.entry);
+/* does a pass cover a place? The catalogue gives the four corners of its image */
+const covers = (e, lat, lon) => {
+  const at = (a, o) => [Math.cos(a * RAD) * Math.cos(o * RAD), Math.cos(a * RAD) * Math.sin(o * RAD), Math.sin(a * RAD)], z = e.polygons[0][0].split(' ').map(Number), v = [0, 2, 4, 6].map(i => at(z[i], z[i + 1])), p = at(lat, lon);
+  const side = v.map((a, i) => { const b = v[(i + 1) % 4]; return (a[1] * b[2] - a[2] * b[1]) * p[0] + (a[2] * b[0] - a[0] * b[2]) * p[1] + (a[0] * b[1] - a[1] * b[0]) * p[2] > 0; });
+  return side.every(s => s === side[0]) && v.reduce((s, a) => s + a[0] * p[0] + a[1] * p[1] + a[2] * p[2], 0) > 0;
+};
+/* Where on its orbit a satellite of the NOAA-20 family sees a place follows from the local time alone: it crosses the equator at 13:25 going north.
+   Gives the direction of flight and the distance of the place from the ground track, as a sine (the edge of the strip is at .238) */
+const orbit = (t, lat, lon) => { const h = (t / 3600 + lon / 15 - 13.42) * 15 * RAD, i = 98.75 * RAD; return { south: Math.cos(h) < 0, off: Math.abs(Math.sin(lat * RAD) * Math.cos(i) - Math.cos(lat * RAD) * Math.sin(h) * Math.sin(i)) }; };
 const noon = day => Date.parse(day + 'T12:00:00Z') / 1000;
 const passes = {
   /* the two radars over one point, from NASA's catalogue, checked against the map service */
@@ -316,12 +348,23 @@ const passes = {
     const l = r.flatMap(x => x.value || []).filter(p => p.t > NOW() - 45 * 86400).sort((a, b) => b.t - a.t).slice(0, 14);
     const ok = await Promise.all(l.map(p => covered(p, lat, lon))); return l.filter((_, i) => ok[i] > .58);
   },
-  /* one image a day, put together from all passes of that day */
-  daily: (sat, lat, lon, half = 9000, days = 8) => async () => {
-    const l = Array.from({ length: days }, (_, k) => { const day = utcDay(NOW() - k * 86400); return { sat, day, t: noon(day), daily: true }; });
-    const [seen, ...ok] = await Promise.all([SAT[sat].cmr ? cmr(SAT[sat].cmr, lat, lon).catch(() => []) : [], ...l.slice(0, 3).map(p => covered(p, lat, lon, half))]);
-    for (const e of seen) { const p = l.find(q => q.day === e.time_start.slice(0, 10)); if (p && !p.last) p.last = Date.parse(e.time_start) / 1000 + 180; }      // newest first
-    return l.filter((_, i) => i > 2 ? ok.some(v => v > .58) : ok[i] > .58);
+  /* One image a day, put together by NASA from all passes of that day. In the night image each point shows the southbound pass
+     that came closest overhead, in the colour image the last northbound one with the sun at least 8 degrees high. (Found in December 2026
+     by laying the seams of the images over the computed orbits.) Of two satellites the one with the later pass is shown, and where its
+     strip ends, the image before fills the rest. NASA's catalogue lists a pass up to half an hour after its image is there: until then
+     there is no time. */
+  daily: (sats, lat, lon, half = 9000, wide = 210000, least = .58, spots = null, days = 8) => async () => {
+    const day = k => utcDay(NOW() - k * 86400), dark = !!SAT[sats[0]].auto, start = e => Date.parse(e.time_start) / 1000 + 180;
+    const at = spots || [{ lat, lon }], box = spots && [Math.min(...at.map(s => s.lon)), Math.min(...at.map(s => s.lat)), Math.max(...at.map(s => s.lon)), Math.max(...at.map(s => s.lat))];
+    const times = l => at.map(s => { const c = l.filter(e => covers(e, s.lat, s.lon)).map(e => ({ t: start(e), ...orbit(start(e), s.lat, s.lon) })).filter(q => q.south === dark && (dark || sun(q.t, s.lat, s.lon) > 8)); return (dark ? c.sort((a, b) => a.off - b.off) : c)[0]; }).filter(Boolean).map(q => q.t).sort((a, b) => a - b);
+    const [seen, ok] = await Promise.all([Promise.all(sats.map(s => cmr(SAT[s].cmr, lat, lon, box).catch(() => []))), Promise.all(sats.map(sat => Promise.all([0, 1, 2].map(k => coverage({ sat, day: day(k) }, lat, lon, half, wide)))))]);
+    const l = [];
+    for (let k = 0; k < days; k++) {
+      const c = sats.map((sat, j) => { const h = times(seen[j].filter(e => e.time_start.slice(0, 10) === day(k))), last = h.length ? h[h.length - 1] : 0; return { sat, day: day(k), t: last || noon(day(k)), last, first: h[0], daily: true, near: k < 3 ? ok[j][k][0] : Math.max(...ok[j].map(c => c[0])), whole: k > 2 || ok[j][k][1] > .99 }; });
+      const p = c.filter(p => p.near > least).sort((a, b) => b.last - a.last)[0]; if (p) l.push(p);
+    }
+    l.forEach((p, i) => { const q = l[i + 1]; if (!p.whole && q) { p.parts = [q, p]; p.rest = q.t; } });
+    return l;
   },
   /* the radars see the region in strips: three days together make a map */
   strips: (days = 6) => async () => Array.from({ length: days }, (_, k) => { const t = NOW() - k * 86400; return { t: noon(utcDay(t)), day: utcDay(t), daily: true, name: 'Sentinel-1 and NISAR, three days together', parts: [2, 1, 0].flatMap(q => ['ni', 's1'].map(sat => ({ sat, day: utcDay(t - q * 86400) }))) }; }),
@@ -339,6 +382,34 @@ const passes = {
   },
 };
 
+/* ------------------------------------------------------------------ the page as an app */
+/* Chrome, Edge and Samsung can add it with one tap. All others need two or three steps by hand, and those differ from device to device */
+function install() {
+  const b = $('#install'); if (!b) return; const key = 'alfred-app-' + (S.id || 'all'), have = () => { try { return localStorage.getItem(key); } catch { return null; } }, keep = v => { try { v ? localStorage.setItem(key, v) : localStorage.removeItem(key); } catch {} };      // each page can be an app of its own
+  if (navigator.standalone || matchMedia('(display-mode: standalone)').matches || have()) b.hidden = true;
+  let ask = null, box = null;
+  const now = async () => { const a = ask; ask = null; try { await a.prompt(); if ((await a.userChoice).outcome === 'accepted') { b.hidden = true; if (box) box.close(); } } catch { steps(); } };
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; keep(null); b.hidden = false; if (box && box.open) { $('.go', box).hidden = false; $('ol', box).hidden = true; } });
+  addEventListener('appinstalled', () => { keep('1'); b.hidden = true; if (box) box.close(); });
+  b.onclick = () => ask ? now() : steps();
+  function steps() {
+    if (!box) {
+      const sign = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`, share = sign('M8 9H5v13h14V9h-3M12 15V2M8 6l4-4 4 4'), plus = sign('M4 4h16v16H4zM12 8v8M8 12h8'), dots = sign('M12 4.5v.01M12 12v.01M12 19.5v.01').replace('<svg', '<svg class="dots"'), across = sign('M4.5 12v.01M12 12v.01M19.5 12v.01').replace('<svg', '<svg class="dots"'), screen = sign('M13 4H3v13h18v-4M8 21h8M18 2v8M15 7l3 3 3-3');
+      const u = navigator.userAgent, pad = /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1), ios = pad || /iPhone|iPod/.test(u), other = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/.test(u), android = /Android/.test(u), fire = /Firefox/.test(u), safari = /Safari/.test(u) && !/Chrome|Chromium|Edg/.test(u), edge = /Edg\//.test(u);
+      const todo = /FBAN|FBAV|Instagram|LinkedInApp|Line\//.test(u) ? ['This page is open inside another app. Open it in your normal browser first.', 'Then press this button again.']
+        : ios ? [other ? `Tap the share button ${share} next to the address.` : `Tap the share button ${share} at the ${pad ? 'top' : 'bottom'} of Safari. If you do not see it, tap the three dots ${across} first.`, `Choose <b>Add to Home Screen</b> ${plus}. You may have to scroll down a little.`, 'Tap <b>Add</b>.']
+        : android ? [`Open the menu of your browser ${dots}.`, 'Choose <b>Add to home screen</b> or <b>Install app</b>.']
+        : safari ? ['Open the menu <b>File</b> at the top of the screen.', 'Choose <b>Add to Dock</b>.']
+        : fire ? ['Firefox can add web pages as apps only on some computers. Open this page in Chrome, Edge or Safari and press the same button there.', `Or keep it as a bookmark: ${/Mac/.test(u) ? 'Cmd' : 'Ctrl'} and D.`]
+        : [`Click the install sign ${screen} at the right end of the address bar.`, edge ? `If it is not there: open the menu ${across}, then <b>More tools</b>, <b>Apps</b>, <b>Install this site as an app</b>.` : `If it is not there: open the menu ${dots}, then <b>Cast, save and share</b>, <b>Install page as app</b>.`];
+      const at = S.name || 'the map with all places';
+      document.body.insertAdjacentHTML('beforeend', `<dialog id="how"><h2>${ios || android ? 'Add to home screen' : 'Add the app'}</h2><button type="button" class="go" hidden>Add it now</button><ol>${todo.map(s => `<li>${s}</li>`).join('')}</ol>${fire && !android ? '' : `<p>The new icon opens ${esc(at)} like an app, also without a connection.${S.name ? ' Added from the page with all places, it opens the map.' : ' Added from the page of a place, it opens that place.'}</p>`}<form method="dialog"><button>Close</button></form></dialog>`);
+      box = $('#how'); $('.go', box).onclick = now; box.onclick = e => { if (e.target === box) box.close(); };
+    }
+    if (!box.open) box.showModal();
+  }
+}
+
 /* ------------------------------------------------------------------ every page */
 /* the section in view is marked in the top bar, and a click beside the menu closes it */
 function chrome() {
@@ -352,8 +423,7 @@ function chrome() {
     navigator.serviceWorker.register('sw.js').then(() => first && navigator.serviceWorker.ready).then(r => r && setTimeout(() => r.active && r.active.postMessage([location.href.split('#')[0],
       ...performance.getEntriesByType('resource').map(q => q.name).filter(n => n.startsWith(location.origin + '/') || n.startsWith('https://unpkg.com/'))]), 3000)).catch(() => {});
   }
-  const b = $('#install'); let ask = null;
-  if (b) { addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; b.hidden = false; }); b.onclick = () => { if (ask) ask.prompt(); b.hidden = true; }; }
+  install();
 }
 /* a copy of the last answers in this browser, for when a service is down */
 const copy = { get: k => { try { return JSON.parse(localStorage.getItem('alfred-' + k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('alfred-' + k, JSON.stringify(v)); } catch {} } };

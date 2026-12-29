@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 CONFIG = json.loads((ROOT / "data" / "places.json").read_text(encoding="utf-8"))
 PLACES, GROUPS = CONFIG["places"], CONFIG["groups"]
+ADD = ('<button type="button" id="install"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2H6v20h12v-9M10 18.5h4M19 2v8M15 6h8"/></svg>'
+       '<span class="phone">Add to home screen</span><span class="desk">Add the app</span></button>')
 STAR = '<svg viewBox="0 0 206 237" aria-hidden="true"><path d="M103 0l17 84 86-24-67 59 67 59-86-25-17 84-17-84-86 25 67-59L0 60l86 24z"/></svg>'
 LEAFLET = "https://unpkg.com/leaflet@1.9.4/dist/leaflet"
 WORLDVIEW, GEOMET = "https://worldview.earthdata.nasa.gov/", "https://api.weather.gc.ca/"
@@ -120,7 +122,7 @@ def table(rows):
 
 
 RADAR = ("Radar images", "Sentinel-1 (Copernicus, processed by NASA OPERA) and NISAR (NASA and ISRO)", (WORLDVIEW, "NASA Worldview"))
-NIGHT = ("Night camera", "Day/night band of the VIIRS camera on the satellite NOAA-21, several passes a night", (WORLDVIEW, "NASA Worldview"))
+NIGHT = ("Night camera", "Day/night band of the VIIRS cameras on the satellites NOAA-20 and NOAA-21. Of each night NASA shows the pass that came closest overhead; where its strip ends, the image before it", (WORLDVIEW, "NASA Worldview"))
 SEASON = ("Season charts", "ERA5 reanalysis since 1991, about a week behind", ("https://open-meteo.com/en/docs/historical-weather-api", "Open-Meteo archive"))
 COAST = ("Coastline", "OpenStreetMap contributors, ODbL", ("https://www.openstreetmap.org/copyright", "OpenStreetMap"))
 TYPE = ("Typeface", "Radio Canada, SIL Open Font License", ("https://github.com/cbcrc/radiocanadafonts", "CBC/Radio-Canada"))
@@ -160,7 +162,7 @@ def sources(k):
 
 def front_sources():
     rows = [
-        NIGHT, ("Colour images", "VIIRS camera on the satellite NOAA-21, one image a day while there is daylight", (WORLDVIEW, "NASA Worldview")), (RADAR[0], RADAR[1] + ", the strips of three days together", RADAR[2]),
+        NIGHT, ("Colour images", "VIIRS cameras on the satellites NOAA-20 and NOAA-21, while there is daylight; where the newest strip ends, the image before it", (WORLDVIEW, "NASA Worldview")), (RADAR[0], RADAR[1] + ", the strips of three days together", RADAR[2]),
         ("Weather forecast", "GEM model of Environment Canada, renewed every few hours", ("https://open-meteo.com/", "Open-Meteo, CC BY 4.0")),
         ("Measured temperature and wind", ", ".join(p["station"]["name"] for p in PLACES.values() if "station" in p) + ", live", (GEOMET, "Environment Canada"), ("https://www.weather.gov/afg/", "National Weather Service")),
         ("Weather warnings", "Environment Canada and the US National Weather Service, live", ALERTS["CA"], ALERTS["US"]),
@@ -243,7 +245,7 @@ def front():
 
 <main>
 <section class="cover">
-  <div class="title">{STAR}<h1>The western Arctic coast today</h1><p>Ice, weather and sea level<br>at {n} places from {escape(west)} to {escape(east)}</p></div>
+  <div class="title">{STAR}<h1>The western Arctic coast today</h1><p>Ice, weather and sea level<br>at {n} places from {escape(west)} to {escape(east)}</p>{ADD}</div>
   <div class="bulletin"><dl id="bulletin"></dl><p class="fine" id="written">Loading the forecast</p></div>
 </section>
 
@@ -278,8 +280,7 @@ def front():
   <div class="lead"><h2>What ALFRED is</h2></div>
   <div class="body prose"><p>ALFRED puts public satellite images, forecasts and measurements for the coast between Alaska and Victoria Island in one place. Each of the {n} places has its own page: newest radar image of the ice, weather hour by hour, sea level, rivers, webcams where there are any, and how unusual the season is.</p>
   <p>The pages ask the public services themselves each time they open, so they show what is newest. They work on a phone, and the last copy opens without a connection.</p>
-  <p>The portal is made by the Alfred Wegener Institute, Helmholtz Centre for Polar and Marine Research. It is free and shows no advertising.</p>
-  <button type="button" id="install" hidden>Put ALFRED on the home screen</button></div>
+  <p>The portal is made by the Alfred Wegener Institute, Helmholtz Centre for Polar and Marine Research. It is free and shows no advertising.</p></div>
 </section>
 
 <section class="sec" id="sources">
@@ -346,7 +347,7 @@ def page(k):
 
 <main>
 <section class="cover">
-  <div class="title">{STAR}<h1>{escape(name)}</h1><p>{escape(where)}<br>{dms(lat, 'N', 'S')}, {dms(lon, 'E', 'W')}</p></div>
+  <div class="title">{STAR}<h1>{escape(name)}</h1><p>{escape(where)}<br>{dms(lat, 'N', 'S')}, {dms(lon, 'E', 'W')}</p>{ADD}</div>
   <div class="bulletin"><dl id="bulletin"></dl><p class="fine" id="written">Loading the forecast</p></div>
 </section>
 
@@ -393,7 +394,7 @@ def page(k):
 </section>
 
 <section class="sec" id="sources">
-  <div class="lead"><h2>Sources</h2><p>Everything on this page is public data.</p><button type="button" id="install" hidden>Put {escape(name)} on the home screen</button></div>
+  <div class="lead"><h2>Sources</h2><p>Everything on this page is public data.</p></div>
   <div class="body"><details class="how" id="source-list" open><summary>All sources and links</summary>{sources(k)}</details></div>
 </section>
 </main>
@@ -424,8 +425,9 @@ self.addEventListener('fetch', e => {
 
 def manifest(name, short, text, scope="../"):
     icon = {"src": "alfred-logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+    cut = {"src": f"{'' if scope == './' else '../'}assets/icon-round.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}      # Android cuts icons to a circle
     return json.dumps({"name": name, "short_name": short, "description": text, "start_url": "./", "scope": scope, "display": "standalone",
-                       "background_color": "#ffffff", "theme_color": "#00abe8", "icons": [icon]}, ensure_ascii=False, indent=2) + "\n"
+                       "background_color": "#ffffff", "theme_color": "#00abe8", "icons": [icon, cut]}, ensure_ascii=False, indent=2) + "\n"
 
 
 def write(folder, html, man):

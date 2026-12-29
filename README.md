@@ -25,6 +25,19 @@ py -m http.server 8795 -d docs                  look at them on http://localhost
 py scripts/check.py http://localhost:8795/      check them
 ```
 
+### The time on NASA's daily images
+
+NASA puts all passes of one UTC day and satellite together into one image and does not say which pass is seen where. Laying the seams of the images over the computed orbits (December 2026) showed the rule, and `passes.daily` in `docs/assets/core.js` uses it to write the time on the image:
+
+- Night camera (`VIIRS_*_DayNightBand`): at each point the southbound pass that came closest overhead that day. It is not always the newest pass.
+- Colour (`VIIRS_*_CorrectedReflectance_TrueColor`): at each point the last northbound pass with the sun at least 8 degrees high. Where there was none, the image is solid black, not transparent.
+
+The single passes in colour on the pages of the places have their own times and need no rule.
+
+### The page as an app
+
+Every page can be put on the home screen of a phone or installed on a computer (`install()` in `docs/assets/core.js`). Chrome and Edge ask with one tap; for all others the button shows the steps by hand. Each page has its own `manifest.json`, so the icon opens the place it was added from.
+
 ## Jobs on GitHub
 
 | Job | When | What |

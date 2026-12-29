@@ -15,6 +15,7 @@ const fresh = n => `?${Math.floor(NOW() / n)}`;        // a new address every n 
    best local model), then five other models for the range. */
 const [URL_MAIN, URL_RANGE] = S.urls;
 let SAVED = null;                                      // set when an older copy is shown
+let OBS = null;                                        // the newest measurement of the station
 let F = null;                                          // the forecast, one array per quantity, one value per hour
 
 function fromService(a) {
@@ -71,6 +72,8 @@ function span(t0, t1) {                                // summary of a stretch o
 /* ------------------------------------------------------------------ words */
 const freeze = w => w > -28 ? '' : w > -40 ? 'skin freezes in 10 to 30 minutes' : w > -48 ? 'skin freezes in 5 to 10 minutes' : w > -55 ? 'skin freezes in 2 to 5 minutes' : 'skin freezes in under 2 minutes';
 
+/* a storm can be stronger than its forecast: then the measurement comes first */
+const stronger = p => { const top = OBS ? Math.max(OBS.gust || 0, OBS.wind || 0) : 0; return OBS && NOW() - OBS.t < 9000 && OBS.dir != null && top >= 40 && (top > p.gust + 8 || OBS.wind > p.wind + 12) ? { ...OBS, top } : null; };
 function weatherSentence(p, t0, t1) {
   const out = [], long = t1 - t0 > 30 * 3600;
   const when = i => long ? `${dow(F.t[i])} ${partOfDay(F.t[i]).replace('in the ', '')}` : `around ${hm(F.t[i])}`;
@@ -78,7 +81,9 @@ function weatherSentence(p, t0, t1) {
   if (p.rain >= 0.5 && p.snow >= 0.5) out.push(`Rain and snow, about ${num(p.prec)} mm in all.`);
   else if (p.rain >= 0.5) out.push(`Rain, about ${num(p.rain, p.rain < 3 ? 1 : 0)} mm.`);
   else if (p.snow >= 0.5) out.push(`About ${num(p.snow, p.snow < 2 ? 1 : 0)} cm of snow.`);
-  if (p.gust < 25) out.push('Little wind.');
+  const o = t0 <= NOW() ? stronger(p) : null;
+  if (o) out.push(`${cap(windWord(o.top))} from the ${from8(o.dir)}: ${num(o.wind)} km/h${o.top > o.wind + 4 ? `, gusts ${num(o.top)}` : ''}, measured at ${hm(o.t)}. The forecast is lower: up to ${num(p.wind)} km/h, gusts ${num(p.gust)}.`);
+  else if (p.gust < 25) out.push('Little wind.');
   else {
     out.push(`${cap(windWord(p.gust))} from the ${from8(p.dir)}, up to ${num(p.wind)} km/h, gusts ${num(p.gust)}, strongest ${when(p.ig)}.`);
     if (p.wind >= 38 && p.tmax < -3 && F.depth[p.iw] > 0.05) out.push('Blowing snow possible.');
@@ -110,7 +115,7 @@ function weatherLines() {
 }
 
 /* ------------------------------------------------------------------ now panel */
-let OBS = null, SEA = null, RIVER = null;
+let SEA = null, RIVER = null;
 const trend = d => d > 1 ? 'rising' : d < -1 ? 'falling' : 'steady';
 
 function nowPanel() {
@@ -138,7 +143,7 @@ function nowPanel() {
 async function station() {
   if (!S.station) return;
   try { const l = S.station.id ? await A.stationAlaska(S.station.id) : await A.stationsCanada(S.lon - .5, S.lat - .2, S.lon + .5, S.lat + .2); OBS = A.nearest(l, S.lat, S.lon, 60) || OBS; } catch {}
-  nowPanel();
+  nowPanel(); if (F && stronger({ gust: 0, wind: 0 })) { weatherLines(); strip(); fortyEight(); }
 }
 async function warnings() {
   const box = $('#now-warn'); let l;
@@ -295,11 +300,11 @@ function weatherRows(from, to, long) {
 }
 
 function fortyEight() {
-  const t = NOW(), p = span(t, t + 48 * 3600), from = Math.floor(t / 3600) * 3600 - 6 * 3600;
+  const t = NOW(), p = span(t, t + 48 * 3600), from = Math.floor(t / 3600) * 3600 - 6 * 3600, o = stronger(p);
   let ic = p.I[0]; for (const i of p.I) if (F.temp[i] < F.temp[ic]) ic = i;
   const many = F.models > 1, f = [
     ['Coldest', `${num(p.tmin)}<small>°C</small>`, `${dow(F.t[ic])} ${hm(F.t[ic])}.${many ? ` Models: ${num(p.rmin)} at the lowest.` : ''}`],
-    ['Strongest gusts', `${num(p.gust)}<small>km/h</small>`, `${dow(F.t[p.ig])} ${hm(F.t[p.ig])}, from the ${from8(F.dir[p.ig])}.${many ? ` Models: up to ${num(p.gustMax)}.` : ''}`],
+    ['Strongest gusts', `${num(p.gust)}<small>km/h</small>`, `${dow(F.t[p.ig])} ${hm(F.t[p.ig])}, from the ${from8(F.dir[p.ig])}.${many ? ` Models: up to ${num(p.gustMax)}.` : ''}${o ? ` Measured at ${hm(o.t)}: ${num(o.top)}.` : ''}`],
     p.rain >= .5 ? ['Rain', `${num(p.rain, p.rain < 3 ? 1 : 0)}<small>mm</small>`, many ? `Models: ${num(p.pLo)} to ${num(p.pHi)} mm.` : ''] : ['Fresh snow', `${num(p.snow, p.snow > 0 && p.snow < 2 ? 1 : 0)}<small>cm</small>`, !many ? '' : p.pHi < .3 ? 'All models agree: hardly any.' : `Models: ${num(p.pLo * .7, 1)} to ${num(p.pHi * .7, 1)} cm.`],
     ['Lowest visibility', (() => { let k = p.I[0]; for (const i of p.I) if (F.vis[i] != null && F.vis[i] < F.vis[k]) k = i; p.iv = k; const v = F.vis[k]; return v == null ? '–' : v >= 10000 ? '10+<small>km</small>' : v >= 1000 ? `${num(v / 1000, 1)}<small>km</small>` : `${num(Math.round(v / 50) * 50)}<small>m</small>`; })(), `${dow(F.t[p.iv])} ${hm(F.t[p.iv])}.`],
   ];
@@ -557,7 +562,7 @@ function startMap() {
       $$('.name:not(.bare)', map.getPane('markerPane')).forEach(e => { const q = L.DomUtil.getPosition(e), c = map.layerPointToContainerPoint(q), w = e.lastElementChild.offsetWidth + 14; e.classList.toggle('left', c.x < sz.x + 8 && (c.x + w > sz.x || !free(E + c.x + 8, c.y + E - 12, E + c.x + w, c.y + E + 12))); });
     },
     zoomFor(map, k, was) { if (coarse(k) && !coarse(was) && map.getZoom() > 8.5) { back = map.getZoom(); map.setZoom(8.5); } else if (!coarse(k) && coarse(was) && back) { map.setZoom(back); back = null; } },
-    find: { radar: passes.radar(S.lat, S.lon), night: passes.daily('night', S.lat, S.lon), colour: passes.colour(S.lat, S.lon), sharp: passes.sharp(S.lat, S.lon), snow: () => m.find('sharp').then(l => l.map(p => ({ ...p }))) },
+    find: { radar: passes.radar(S.lat, S.lon), night: passes.daily(['night', 'night20'], S.lat, S.lon), colour: passes.colour(S.lat, S.lon), sharp: passes.sharp(S.lat, S.lon), snow: () => m.find('sharp').then(l => l.map(p => ({ ...p }))) },
   });
   if (!m) return;
   m.choose('radar').then(l => {

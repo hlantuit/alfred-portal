@@ -19,6 +19,8 @@ function sum(p, t0, t1) {                              // summary of a stretch o
     if (g > o.gust) { o.gust = g; o.ig = f.t0 + i * 3600; o.dir = f.dir[i]; }
     o.snow += f.snow[i] || 0; o.rain += f.rain[i] || 0; o.prec += Math.max(0, f.prec[i] || 0);
   }
+  const q = p.obs, t = NOW(), g = q ? Math.max(q.gust || 0, q.wind || 0) : 0;      // a storm can be stronger than its forecast: then the measurement counts
+  if (g > o.gust && t0 <= t && t1 > t && t - q.t < 9000) Object.assign(o, { model: o.gust, gust: g, ig: q.t, dir: q.dir });
   return o;
 }
 const best = (get, sign = 1) => P.map(p => [get(p), p]).filter(x => x[0] != null && isFinite(x[0])).sort((a, b) => sign * (b[0] - a[0]));
@@ -47,7 +49,8 @@ function words() {
   { const w = best(p => p.now && p.now.temp), n = best(p => p.now && p.now.wind); const a = w[0], b = w[w.length - 1], c = n[0];
     lines.now = ['Now', `${Math.round(a[0]) - Math.round(b[0]) < 2 ? `About ${num(a[0])} °C everywhere.` : `From ${num(b[0])} °C at ${b[1].name} to ${num(a[0])} °C at ${a[1].name}.`} ${c[0] < 15 ? 'Hardly any wind.' : `Most wind at ${c[1].name}: ${num(c[0])} km/h from the ${from8(c[1].now.dir)}.`}`]; }
   { const g = best(p => (p.s = sum(p, t - 1800, h48)).gust), a = g[0], more = g.slice(1).filter(x => x[0] >= 60).slice(0, 3).map(x => x[1].name);
-    lines.wind = ['Wind', a[0] < 45 ? `No strong wind until ${long(h48)}. Gusts stay below ${num(Math.ceil((a[0] + 1) / 5) * 5)} km/h everywhere.` : `Strongest gusts until ${long(h48)}: ${num(a[0])} km/h at ${a[1].name}, ${long(a[1].s.ig)}, from the ${from8(a[1].s.dir)}.${more.length ? ` Over 60 km/h also at ${list(more)}.` : ''}`]; }
+    lines.wind = ['Wind', a[0] < 45 ? `No strong wind until ${long(h48)}. Gusts stay below ${num(Math.ceil((a[0] + 1) / 5) * 5)} km/h everywhere.` : a[1].s.model != null ? `Strongest gusts: ${num(a[0])} km/h at ${a[1].name}, measured at ${hm(a[1].s.ig)}.${a[0] - a[1].s.model > 8 ? ` The forecast is lower there, with ${num(a[1].s.model)} km/h at most until ${long(h48)}.` : ''}${more.length ? ` Over 60 km/h also at ${list(more)}.` : ''}`
+      : `Strongest gusts until ${long(h48)}: ${num(a[0])} km/h at ${a[1].name}, ${long(a[1].s.ig)}, from the ${from8(a[1].s.dir)}.${more.length ? ` Over 60 km/h also at ${list(more)}.` : ''}`]; }
   { const s = P.map(p => sum(p, t, d3)), sn = best(p => s[P.indexOf(p)].snow), ra = best(p => s[P.indexOf(p)].rain), wet = ra[0][0] >= 1, white = sn[0][0] >= 1, end = dow(d3 - 7200);
     const a = `${num(sn[0][0], sn[0][0] < 3 ? 1 : 0)} cm at ${sn[0][1].name}`, b = `${num(ra[0][0], ra[0][0] < 3 ? 1 : 0)} mm at ${ra[0][1].name}`;
     lines.wet = [wet ? white ? 'Rain and snow' : 'Rain' : 'Snow', wet || white ? `${wet ? `Most rain until ${end}: about ${b}.` : ''}${wet && white ? ' ' : ''}${white ? `Most snow until ${end}: about ${a}.` : ''}` : `Hardly any ${ra[0][0] > .2 ? 'rain or snow' : 'snow'} until ${end}, at any place.`]; }
@@ -174,15 +177,16 @@ function startMap() {
       if (box.width < 760) return fit(16, 30, 16, 30);
       fit(120, 60, 130, 80);
       const k = $('.layers').getBoundingClientRect(), west = map.latLngToContainerPoint([71.29, -156.79]);      // the panel must not hide the westernmost place
-      if (box.left + west.x < k.right + 14 && box.top + west.y > k.bottom - Math.max(k.height, 392) - 18) fit(k.right - box.left + 22, 50, 66, 70);
+      if (box.left + west.x < k.right + 14 && box.top + west.y > k.bottom - Math.max(k.height, 408) - 18) fit(k.right - box.left + 22, 50, 66, 70);
     },
-    find: { night: A.passes.daily('night', 70, -137, 480000), colour: A.passes.daily('day', 70, -137, 480000), radar: A.passes.strips() },
+    find: { night: A.passes.daily(['night', 'night20'], 70, -137, 480000, 800000, .3, S.places), colour: A.passes.daily(['day', 'day20'], 70, -137, 480000, 800000, .3, S.places), radar: A.passes.strips() },
   });
   if (!sheet) return;
   const { map } = sheet; map.on('zoomstart', () => tags.parentElement.classList.add('moving')); map.on('zoomend', () => tags.parentElement.classList.remove('moving'));
-  const first = bright ? 'colour' : 'night'; sheet.offer('colour', noonSun.top > 4); sheet.offer('night', dark);
-  $(`input[name="layer"][value="${first}"]`).checked = true;
-  sheet.choose(first).then(l => { if (!l.length) { $('input[name="layer"][value="radar"]').checked = true; sheet.choose('radar'); } });
+  const pick = k => { $(`input[name="layer"][value="${k}"]`).checked = true; return sheet.choose(k).then(l => l.length); };
+  sheet.offer('night', dark); sheet.offer('colour', bright);
+  pick(bright ? 'colour' : 'night').then(n => n || (bright && dark && pick('night'))).then(n => n || pick('radar'));
+  if (!bright && noonSun.top > 5) sheet.find('colour').then(l => sheet.offer('colour', l.length > 0));      // in February and October only the south is lit
 }
 
 /* ------------------------------------------------------------------ what the portal's own update job adds: sea level, webcams, season */

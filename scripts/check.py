@@ -294,7 +294,11 @@ def services():
     gibs = "https://gibs.earthdata.nasa.gov/wms/epsg{}/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&STYLES=&CRS=EPSG:{}&FORMAT=image/png&TRANSPARENT=true&WIDTH=200&HEIGHT=80&LAYERS={}&TIME={}&BBOX={}"
     box, picture = "-17500000,10000000,-13000000,11800000", lambda r: None if r.headers["content-type"].startswith("image/") and len(r.content) > 3000 else "the image is empty"
     day = lambda n: (now - timedelta(days=n)).strftime("%Y-%m-%d")
-    layers = ([("night camera", "VIIRS_NOAA21_DayNightBand", 2)] if dark else []) + ([("colour images", "VIIRS_NOAA21_CorrectedReflectance_TrueColor", 2)] if bright else [])
+    for sn in ("VJ102DNB_NRT", "VJ202DNB_NRT", "VJ102IMG_NRT", "VJ202IMG_NRT"):      # from here come the times written on the images
+        out.append(service(f"catalogue of passes, {sn}", f"https://cmr.earthdata.nasa.gov/search/granules.json?short_name={sn}&point=-133.72,68.36&page_size=1&sort_key=-start_date",
+                           lambda r: None if r.json()["feed"]["entry"] and age(r.json()["feed"]["entry"][0]["time_start"]) < 36 * HOUR else "no pass of the last 36 hours is listed"))
+    layers = [(f"{what}, NOAA-{n}", f"VIIRS_NOAA{n}_{name}", 2) for n in (20, 21)
+              for what, name, on in (("night camera", "DayNightBand", dark), ("colour images", "CorrectedReflectance_TrueColor", bright)) if on]
     out += [service(n, gibs.format(3857, 3857, l, day(d), box), picture) for n, l, d in layers]
     for n, l in (("Sentinel-1", "OPERA_L2_Radiometric_Terrain_Corrected_SAR_Sentinel-1"), ("NISAR", "NISAR_L2_Geocoded_Polarimetric_Covariance")):
         out.append(service(f"radar images {n}", gibs.format(3857, 3857, l, day(1), box),      # not every day has an image of this coast

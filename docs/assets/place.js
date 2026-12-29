@@ -51,6 +51,7 @@ function fogRisk(v) {
 }
 const FOG = [[.08, 'clear'], [.20, 'possible'], [.40, 'likely'], [9, 'dense']];
 const fogClass = p => p == null ? null : FOG.findIndex(f => p <= f[0]);
+const drifting = (wind, temp) => wind >= 28 && temp < -3;      // poor visibility in cold wind is blowing snow, not fog
 
 const near = t => clamp(Math.round((t - F.t[0]) / 3600), 0, F.t.length - 1);
 function at(arr, t) {                                  // value between two hours
@@ -84,11 +85,9 @@ function weatherSentence(p, t0, t1) {
   const o = t0 <= NOW() ? stronger(p) : null;
   if (o) out.push(`${cap(windWord(o.top))} from the ${from8(o.dir)}: ${num(o.wind)} km/h${o.top > o.wind + 4 ? `, gusts ${num(o.top)}` : ''}, measured at ${hm(o.t)}. The forecast is lower: up to ${num(p.wind)} km/h, gusts ${num(p.gust)}.`);
   else if (p.gust < 25) out.push('Little wind.');
-  else {
-    out.push(`${cap(windWord(p.gust))} from the ${from8(p.dir)}, up to ${num(p.wind)} km/h, gusts ${num(p.gust)}, strongest ${when(p.ig)}.`);
-    if (p.wind >= 38 && p.tmax < -3 && F.depth[p.iw] > 0.05) out.push('Blowing snow possible.');
-  }
-  const drift = F.wind[p.ifo] >= 28 && F.temp[p.ifo] < -3;      // poor visibility in cold wind is blowing snow, not fog
+  else out.push(`${cap(windWord(p.gust))} from the ${from8(p.dir)}, up to ${num(p.wind)} km/h, gusts ${num(p.gust)}, strongest ${when(p.ig)}.`);
+  const w = o ? o.wind : p.wind, drift = drifting(F.wind[p.ifo], F.temp[p.ifo]);
+  if (w >= 38 && p.tmax < -3 && F.depth[p.iw] > (w >= 60 ? .005 : .05)) out.push(`Blowing snow ${w >= 60 ? 'likely' : 'possible'}.`);
   if (drift) { if (p.misty > 2 && !out[out.length - 1].startsWith('Blowing')) out.push(`Poor visibility in blowing snow ${when(p.ifo)}.`); }
   else if (p.foggy > 2) out.push(`Dense fog possible ${when(p.ifo)}.`);
   else if (p.misty > 2) out.push(`Fog likely ${when(p.ifo)}.`);
@@ -129,7 +128,7 @@ function nowPanel() {
   const facts = [['Wind', `${num(wind)}<small>km/h</small>${wind < 1.5 ? '' : arrow(dir)}`, wind < 1.5 ? 'calm' : `from the ${from8(dir)}${gust != null ? `, gusts ${num(Math.max(gust, wind))}` : ''}`]];
   if (F) {
     const vis = v('vis'), dep = [F.depth[i], F.depth2[i]].filter(x => x != null).map(x => x * 100).sort((a, b) => a - b), a = Math.round(dep[0]), b = Math.round(dep[dep.length - 1]);
-    facts.push(['Visibility', vis == null ? '–' : vis >= 10000 ? '10+<small>km</small>' : vis >= 1000 ? `${num(vis / 1000, vis < 5000 ? 1 : 0)}<small>km</small>` : `${num(Math.round(vis / 50) * 50)}<small>m</small>`, ['no fog expected', 'fog possible', 'fog likely', 'dense fog possible'][fogClass(v('fog'))] || ''],
+    facts.push(['Visibility', vis == null ? '–' : vis >= 10000 ? '10+<small>km</small>' : vis >= 1000 ? `${num(vis / 1000, vis < 5000 ? 1 : 0)}<small>km</small>` : `${num(Math.round(vis / 50) * 50)}<small>m</small>`, (drifting(wind, temp) ? ['no fog expected', 'blowing snow possible', 'blowing snow likely', 'blowing snow likely'] : ['no fog expected', 'fog possible', 'fog likely', 'dense fog possible'])[fogClass(v('fog'))] || ''],
       ['Pressure', `${num(v('pres'))}<small>hPa</small>`, trend(v('pres') - at(F.pres, t - 3 * 3600))],
       ['Snow on the ground', dep.length ? (a === b ? num(a) : `${num(a)}–${num(b)}`) + '<small>cm</small>' : '–', dep.length ? 'model estimates' : '']);
   }
@@ -290,7 +289,7 @@ function weatherRows(from, to, long) {
         const b = $('button', q); if (b) b.onclick = () => { row.step = row.step === 6 ? 2 : 6; b.textContent = row.step === 6 ? 'Every 2 hours' : 'Every 6 hours'; $('.unit', row.node).textContent = `highest risk in each ${row.step} hours`; redraw(); };
       },
       draw(c) { const r = Math.min(8, c.px * row.step / 2 - 1.2); return I.filter(i => D(F.t[i]).getUTCHours() % row.step === 0).map(i => { const v = F.fog.slice(i, i + row.step).filter(q => q != null), k = v.length ? fogClass(hi(v)) : null, x = c.x(F.t[i] + row.step * 1800); return k == null || x > c.W - c.R - r + 1 ? '' : `<circle cx="${r1(x)}" cy="15" r="${r1(r)}" fill="${['#fff', '#b4bec5', '#6c7880', '#0f1417'][k]}" stroke="#6c7880"/>`; }).join(''); },
-      read(t, live) { const i = near(t), v = F.vis[i]; return `${label(t, live)}<b>${['clear', 'fog possible', 'fog likely', 'dense fog'][fogClass(F.fog[i])] || '–'}</b>, visibility ${v == null ? '–' : v >= 10000 ? 'over 10 km' : v >= 1000 ? num(v / 1000, 1) + ' km' : num(Math.round(v / 10) * 10) + ' m'}`; } };
+      read(t, live) { const i = near(t), v = F.vis[i]; return `${label(t, live)}<b>${(drifting(F.wind[i], F.temp[i]) ? ['clear', 'blowing snow possible', 'blowing snow likely', 'dense blowing snow'] : ['clear', 'fog possible', 'fog likely', 'dense fog'])[fogClass(F.fog[i])] || '–'}</b>, visibility ${v == null ? '–' : v >= 10000 ? 'over 10 km' : v >= 1000 ? num(v / 1000, 1) + ' km' : num(Math.round(v / 10) * 10) + ' m'}`; } };
     rows.push(row); }
   { const a = lo(g(F.pres)), b = hi(g(F.pres));
     rows.push({ title: 'Pressure', unit: 'hPa at sea level', h: 104,

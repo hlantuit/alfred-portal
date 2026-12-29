@@ -229,10 +229,10 @@ def webcam_file(base, k, p):
 
 
 def size():
-    """Pictures must not pile up again: the site stores none but its logo."""
+    """Pictures must not pile up again: the site stores none but its logo and the icon of the app."""
     r = ask("https://api.github.com/repos/hlantuit/alfred-portal/git/trees/main?recursive=1").json()
     f = [q for q in r["tree"] if q["type"] == "blob"]
-    pics = [q for q in f if re.search(r"\.(png|jpe?g|webp|gif|tiff?)$", q["path"], re.I) and not q["path"].endswith("alfred-logo.png")]
+    pics = [q for q in f if re.search(r"\.(png|jpe?g|webp|gif|tiff?)$", q["path"], re.I) and not q["path"].endswith(("alfred-logo.png", "icon-round.png"))]
     mb = sum(q["size"] for q in f if q["path"].startswith("docs/")) / 1e6
     if pics or mb > 60:
         say(problems, "size of the site", f"{mb:.0f} MB, {len(pics)} stored pictures" + (f", such as {pics[0]['path']}" if pics else ""))

@@ -239,6 +239,23 @@ def size():
 
 
 # ---------------------------------------------------------------- every service that a visitor's browser asks
+def orbits(base):
+    """The times on NASA's images are calculated with the local time at which a satellite crosses the equator. It drifts: compare it with the published orbits."""
+    script = ask(base + "assets/core.js").text
+    for name, nr, product in (("NOAA-20", 43013, "VJ102DNB_NRT"), ("NOAA-21", 54234, "VJ202DNB_NRT")):
+        used = float(re.search(rf"cmr: '{product}', node: ([\d.]+)", script)[1])
+        try:
+            e = ask(f"https://celestrak.org/NORAD/elements/gp.php?CATNR={nr}&FORMAT=json").json()[0]
+        except Exception:
+            continue                                       # the pages do not need this service: next week is early enough
+        turn = (e["ARG_OF_PERICENTER"] + e["MEAN_ANOMALY"]) % 360 / 360 / e["MEAN_MOTION"]
+        node = datetime.fromisoformat(e["EPOCH"]).replace(tzinfo=timezone.utc) - timedelta(days=turn)
+        sun = 280.46 + .9856474 * (node - datetime(2000, 1, 1, 12, tzinfo=timezone.utc)).total_seconds() / DAY
+        real = (12 + (e["RA_OF_ASC_NODE"] - sun) / 15) % 24
+        if abs(real - used) > .08:
+            say(problems, f"orbit of {name}", f"crosses the equator at {real:.2f} h local time. The pages calculate with {used} h: correct node in docs/assets/core.js")
+
+
 def services():
     out, ca = [], "https://api.weather.gc.ca/collections/"
     now, year_day = datetime.now(timezone.utc), datetime.now(timezone.utc).timetuple().tm_yday
@@ -330,7 +347,7 @@ def main(base):
                 say(problems, name, f"could not be checked: {type(e).__name__}: {str(e)[:120]}")
         return run
 
-    jobs = [link(u, n) for u, n in links.items()] + [own_file(f, n) for f, n in files.items()] + services() + [safe("update job", update_job, base)]
+    jobs = [link(u, n) for u, n in links.items()] + [own_file(f, n) for f, n in files.items()] + services() + [safe("update job", update_job, base), safe("orbits of NOAA-20 and NOAA-21", orbits, base)]
     for k, p in PLACES.items():                        # each file by itself, so that one that is missing does not hide the rest
         jobs += [safe(f"{what}, {p['name']}", job, base, k, p) for what, job, need in (("sea level", sea_file, "sea"), ("season", season_file, "name"), ("rivers", river_file, "rivers"), ("webcams", webcam_file, "webcams")) if need in p]
     if base == LIVE:

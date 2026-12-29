@@ -32,7 +32,9 @@ NASA puts all passes of one UTC day and satellite together into one image and do
 - Night camera (`VIIRS_*_DayNightBand`): at each point the southbound pass that came closest overhead that day. It is not always the newest pass.
 - Colour (`VIIRS_*_CorrectedReflectance_TrueColor`): at each point the last northbound pass with the sun at least 8 degrees high. Where there was none, the image is solid black, not transparent.
 
-The single passes in colour on the pages of the places have their own times and need no rule.
+The time itself is calculated for each place (`flight` in `docs/assets/core.js`): NASA's catalogue says where the satellite was at which moment, and the orbit gives the rest. It needs the local time at which each satellite crosses the equator going north, in December 2026 13:25 for NOAA-21 and 13:33 for NOAA-20 (`node` in the list `SAT`). These times drift slowly. The weekly check compares them with the published orbits and says when they need a correction.
+
+The single passes in colour on the pages of the places need no rule, only the same calculation.
 
 ### The page as an app
 

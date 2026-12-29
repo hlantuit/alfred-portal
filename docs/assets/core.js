@@ -122,11 +122,11 @@ const PC = 'https://planetarycomputer.microsoft.com/api';
 const SAT = {
   s1: { layer: 'OPERA_L2_Radiometric_Terrain_Corrected_SAR_Sentinel-1', name: 'Sentinel-1 radar', cmr: 'OPERA_L2_RTC-S1_V1', a: 0, b: 118, g: .62 },
   ni: { layer: 'NISAR_L2_Geocoded_Polarimetric_Covariance', name: 'NISAR radar', cmr: 'NISAR_L2_GCOV_V1', a: 6, b: 92, g: .88 },
-  night: { layer: 'VIIRS_NOAA21_DayNightBand', name: 'NOAA-21, night camera', cmr: 'VJ202DNB_NRT', auto: 1.15 },
-  night20: { layer: 'VIIRS_NOAA20_DayNightBand', name: 'NOAA-20, night camera', cmr: 'VJ102DNB_NRT', auto: 1.15 },
-  day: { layer: 'VIIRS_NOAA21_CorrectedReflectance_TrueColor', name: 'NOAA-21', cmr: 'VJ202IMG_NRT', black: true },      // black: where the sun is too low, the image is solid black
-  day20: { layer: 'VIIRS_NOAA20_CorrectedReflectance_TrueColor', name: 'NOAA-20', cmr: 'VJ102IMG_NRT', black: true },
-  pass: { layer: 'VIIRS_NOAA20_CorrectedReflectance_TrueColor_Granule', name: 'NOAA-20', cmr: 'VJ102IMG_NRT', polar: true },
+  night: { layer: 'VIIRS_NOAA21_DayNightBand', name: 'NOAA-21, night camera', cmr: 'VJ202DNB_NRT', node: 13.41, auto: 1.15 },
+  night20: { layer: 'VIIRS_NOAA20_DayNightBand', name: 'NOAA-20, night camera', cmr: 'VJ102DNB_NRT', node: 13.55, auto: 1.15 },
+  day: { layer: 'VIIRS_NOAA21_CorrectedReflectance_TrueColor', name: 'NOAA-21', cmr: 'VJ202IMG_NRT', node: 13.41, black: true },      // black: where the sun is too low, the image is solid black
+  day20: { layer: 'VIIRS_NOAA20_CorrectedReflectance_TrueColor', name: 'NOAA-20', cmr: 'VJ102IMG_NRT', node: 13.55, black: true },
+  pass: { layer: 'VIIRS_NOAA20_CorrectedReflectance_TrueColor_Granule', name: 'NOAA-20', cmr: 'VJ102IMG_NRT', node: 13.55, polar: true },
   s2: { layer: 'visual', name: 'Sentinel-2' },
 };
 /* one calm range of blue-greys, so that all black-and-white images look alike */
@@ -330,15 +330,24 @@ async function coverage(p, lat, lon, half, wide) {
   } catch { return [0, 0]; }
 }
 const cmr = (sn, lat, lon, box) => getJSON(`https://cmr.earthdata.nasa.gov/search/granules.json?short_name=${sn}&${box ? `bounding_box=${box}&page_size=200` : `point=${lon},${lat}&page_size=60`}&sort_key=-start_date`).then(j => j.feed.entry);
-/* does a pass cover a place? The catalogue gives the four corners of its image */
+/* a point on the globe as a vector, and the four corners that the catalogue gives for a piece of a pass (six minutes of flight) */
+const unit = (lat, lon) => [Math.cos(lat * RAD) * Math.cos(lon * RAD), Math.cos(lat * RAD) * Math.sin(lon * RAD), Math.sin(lat * RAD)];
+const corners = e => { const z = e.polygons[0][0].split(' ').map(Number); return [0, 2, 4, 6].map(i => unit(z[i], z[i + 1])); };
 const covers = (e, lat, lon) => {
-  const at = (a, o) => [Math.cos(a * RAD) * Math.cos(o * RAD), Math.cos(a * RAD) * Math.sin(o * RAD), Math.sin(a * RAD)], z = e.polygons[0][0].split(' ').map(Number), v = [0, 2, 4, 6].map(i => at(z[i], z[i + 1])), p = at(lat, lon);
+  const v = corners(e), p = unit(lat, lon);
   const side = v.map((a, i) => { const b = v[(i + 1) % 4]; return (a[1] * b[2] - a[2] * b[1]) * p[0] + (a[2] * b[0] - a[0] * b[2]) * p[1] + (a[0] * b[1] - a[1] * b[0]) * p[2] > 0; });
   return side.every(s => s === side[0]) && v.reduce((s, a) => s + a[0] * p[0] + a[1] * p[1] + a[2] * p[2], 0) > 0;
 };
-/* Where on its orbit a satellite of the NOAA-20 family sees a place follows from the local time alone: it crosses the equator at 13:25 going north.
-   Gives the direction of flight and the distance of the place from the ground track, as a sine (the edge of the strip is at .238) */
-const orbit = (t, lat, lon) => { const h = (t / 3600 + lon / 15 - 13.42) * 15 * RAD, i = 98.75 * RAD; return { south: Math.cos(h) < 0, off: Math.abs(Math.sin(lat * RAD) * Math.cos(i) - Math.cos(lat * RAD) * Math.sin(h) * Math.sin(i)) }; };
+/* When a satellite passed a place, in which direction, and how far from overhead (off, as a sine: the strip ends at .238).
+   Its orbit stands still against the sun: node is the local time, in hours, at which it crosses the equator going north. The middle of
+   the piece says where it was at that moment, and a full circle takes it 6086 seconds. Against the published orbits this is right to 15 seconds */
+const flight = (e, node, lat, lon) => {
+  const i = 98.74 * RAD, full = 2 * Math.PI, mid = Date.parse(e.time_start) / 1000 + 180, p = unit(lat, lon), m = corners(e).reduce((s, v) => s.map((x, k) => x + v[k]));
+  const on = (v, t) => { const a = (node * 15 - t / 240) * RAD, y = v[1] * Math.cos(a) - v[0] * Math.sin(a); return [v[0] * Math.cos(a) + v[1] * Math.sin(a), y * Math.cos(i) + v[2] * Math.sin(i), v[2] * Math.cos(i) - y * Math.sin(i)]; };
+  const angle = v => Math.atan2(v[1], v[0]); let t = mid;
+  for (let k = 0; k < 2; k++) { const d = (angle(on(p, t)) - angle(on(m, mid))) / full; t = mid + (d - Math.round(d)) * 6086; }
+  const q = on(p, t); return { t, south: q[0] < 0, off: Math.abs(q[2]) };
+};
 const noon = day => Date.parse(day + 'T12:00:00Z') / 1000;
 const passes = {
   /* the two radars over one point, from NASA's catalogue, checked against the map service */
@@ -354,13 +363,13 @@ const passes = {
      strip ends, the image before fills the rest. NASA's catalogue lists a pass up to half an hour after its image is there: until then
      there is no time. */
   daily: (sats, lat, lon, half = 9000, wide = 210000, least = .58, spots = null, days = 8) => async () => {
-    const day = k => utcDay(NOW() - k * 86400), dark = !!SAT[sats[0]].auto, start = e => Date.parse(e.time_start) / 1000 + 180;
+    const day = k => utcDay(NOW() - k * 86400), dark = !!SAT[sats[0]].auto;
     const at = spots || [{ lat, lon }], box = spots && [Math.min(...at.map(s => s.lon)), Math.min(...at.map(s => s.lat)), Math.max(...at.map(s => s.lon)), Math.max(...at.map(s => s.lat))];
-    const times = l => at.map(s => { const c = l.filter(e => covers(e, s.lat, s.lon)).map(e => ({ t: start(e), ...orbit(start(e), s.lat, s.lon) })).filter(q => q.south === dark && (dark || sun(q.t, s.lat, s.lon) > 8)); return (dark ? c.sort((a, b) => a.off - b.off) : c)[0]; }).filter(Boolean).map(q => q.t).sort((a, b) => a - b);
+    const times = (l, node) => at.map(s => { const c = l.filter(e => covers(e, s.lat, s.lon)).map(e => flight(e, node, s.lat, s.lon)).filter(q => q.south === dark && (dark || sun(q.t, s.lat, s.lon) > 8)); return (dark ? c.sort((a, b) => a.off - b.off) : c)[0]; }).filter(Boolean).map(q => q.t).sort((a, b) => a - b);
     const [seen, ok] = await Promise.all([Promise.all(sats.map(s => cmr(SAT[s].cmr, lat, lon, box).catch(() => []))), Promise.all(sats.map(sat => Promise.all([0, 1, 2].map(k => coverage({ sat, day: day(k) }, lat, lon, half, wide)))))]);
     const l = [];
     for (let k = 0; k < days; k++) {
-      const c = sats.map((sat, j) => { const h = times(seen[j].filter(e => e.time_start.slice(0, 10) === day(k))), last = h.length ? h[h.length - 1] : 0; return { sat, day: day(k), t: last || noon(day(k)), last, first: h[0], daily: true, near: k < 3 ? ok[j][k][0] : Math.max(...ok[j].map(c => c[0])), whole: k > 2 || ok[j][k][1] > .99 }; });
+      const c = sats.map((sat, j) => { const h = times(seen[j].filter(e => e.time_start.slice(0, 10) === day(k)), SAT[sat].node), last = h.length ? h[h.length - 1] : 0; return { sat, day: day(k), t: last || noon(day(k)), last, first: h[0], daily: true, near: k < 3 ? ok[j][k][0] : Math.max(...ok[j].map(c => c[0])), whole: k > 2 || ok[j][k][1] > .99 }; });
       const p = c.filter(p => p.near > least).sort((a, b) => b.last - a.last)[0]; if (p) l.push(p);
     }
     l.forEach((p, i) => { const q = l[i + 1]; if (!p.whole && q) { p.parts = [q, p]; p.rest = q.t; } });
@@ -370,7 +379,7 @@ const passes = {
   strips: (days = 6) => async () => Array.from({ length: days }, (_, k) => { const t = NOW() - k * 86400; return { t: noon(utcDay(t)), day: utcDay(t), daily: true, name: 'Sentinel-1 and NISAR, three days together', parts: [2, 1, 0].flatMap(q => ['ni', 's1'].map(sat => ({ sat, day: utcDay(t - q * 86400) }))) }; }),
   /* single overpasses in colour, the newest first, each with its own time */
   colour: (lat, lon) => async () => {
-    const l = (await cmr(SAT.pass.cmr, lat, lon)).filter(e => e.day_night_flag !== 'NIGHT').map(e => ({ sat: 'pass', time: e.time_start.slice(0, 19) + 'Z', day: e.time_start.slice(0, 10), t: Date.parse(e.time_start) / 1000 + 180 })).filter(p => sun(p.t, lat, lon) > 2).slice(0, 14);
+    const l = (await cmr(SAT.pass.cmr, lat, lon)).filter(e => e.day_night_flag !== 'NIGHT').map(e => ({ sat: 'pass', time: e.time_start.slice(0, 19) + 'Z', day: e.time_start.slice(0, 10), t: flight(e, SAT.pass.node, lat, lon).t })).filter(p => sun(p.t, lat, lon) > 2).slice(0, 14);
     const ok = await Promise.all(l.map(p => covered(p, lat, lon, 60000))); return l.filter((_, i) => ok[i] > .7);
   },
   /* Sentinel-2 days of the last weeks */
